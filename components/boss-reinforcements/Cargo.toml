@@ -1,0 +1,32 @@
+[package]
+name = "better-experience-boss-reinforcements"
+version = "1.2.13"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+# Local, unchanged NpcSpawner 1.2.2-beta (MIT OR Apache-2.0) is vendored under
+# third_party/NpcSpawner. Its `builtin` feature suppresses its own DllMain.
+npc-spawner = { path = "third_party/NpcSpawner/mod", default-features = false, features = ["builtin"] }
+eldenring = { path = "third_party/NpcSpawner/vendor/fromsoftware-rs/crates/eldenring" }
+fromsoftware-shared = { path = "third_party/NpcSpawner/vendor/fromsoftware-rs/crates/shared" }
+
+[dependencies.windows]
+version = "0.61"
+features = [
+    "Win32_Foundation",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+]
+
+[lib]
+name = "better_experience_boss_reinforcements"
+crate-type = ["cdylib"]
+
+[features]
+boss-test-harness = []
+
+[profile.release]
+debug = 2
+strip = "none"

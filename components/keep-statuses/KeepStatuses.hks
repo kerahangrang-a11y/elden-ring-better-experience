@@ -1,0 +1,204 @@
+-- Better Experience: keep active player buffs through death, grace rest,
+-- portal transitions and map travel. We apply the same runtime SpEffectParam
+-- flags used by Convergence's permanent blessing effects.
+
+local BP_SCAN_INTERVAL = 0.50
+local BP_BIT = 7
+local BP_ERASE_ON_BONFIRE_RECOVER = { 15, 0x164, BP_BIT, 2 }
+local BP_DONT_DELETE_ON_DEAD = { 15, 0x259, BP_BIT, 2 }
+local BP_ICON_ID = { 15, 0x0, SIGNED_INT }
+local BP_MAX_HP_RATE = { 15, 0x10, FLOAT }
+local BP_MAX_MP_RATE = { 15, 0x14, FLOAT }
+local BP_MAX_STAMINA_RATE = { 15, 0x18, FLOAT }
+
+local BP_STATUS_STATE_INFO = {
+    [2] = true,   -- Poison
+    [5] = true,   -- Scarlet Rot
+    [6] = true,   -- Hemorrhage
+    [116] = true, -- Death Blight
+    [117] = true, -- Death Blight variant
+    [260] = true, -- Frostbite
+    [436] = true, -- Sleep
+    [437] = true, -- Madness
+}
+
+local BP_BLACKLIST = {
+    [26] = true,
+    [28] = true,
+    [97] = true,
+    [148] = true,
+    [540] = true,
+    [541] = true,
+    [542] = true,
+    [543] = true,
+    [544] = true,
+    [545] = true,
+    [546] = true,
+    [560] = true,
+    [590] = true,
+    [592] = true,
+    [790] = true,
+    [1665] = true,
+    [101200] = true,
+    [101400] = true,
+    [14596] = true,
+    [330205] = true,
+    [503360] = true,
+    [503615] = true,
+    [1699021] = true,
+    [1699051] = true,
+    [3705230] = true,
+    [21626010] = true,
+    [21626020] = true,
+    [295940] = true,
+}
+
+-- Weapon enhancements have no status icon. Their remaining time must still survive death.
+local BP_WEAPON_BUFFS = {
+    [3140] = true, [3142] = true, [3144] = true, [3146] = true,
+    [3150] = true, [3152] = true, [3154] = true, [3156] = true,
+    [3160] = true, [3161] = true, [3162] = true, [3163] = true,
+    [3165] = true, [3166] = true, [3167] = true, [3168] = true,
+    [3170] = true, [3171] = true, [3172] = true, [3173] = true,
+    [3175] = true, [3177] = true, [3179] = true, [3181] = true,
+    [3185] = true, [3186] = true, [3187] = true, [3188] = true,
+    [3190] = true, [3192] = true, [3194] = true, [3196] = true,
+    [3260] = true, [3262] = true,
+    [3310] = true, [3312] = true, [3314] = true, [3316] = true,
+    [3375] = true, [3376] = true,
+    [501690] = true, [501691] = true,
+    [102310] = true, [102312] = true, [102314] = true, [102316] = true,
+    [1446000] = true, [1446010] = true,
+    [1447000] = true,
+    [1449000] = true,
+    [1459000] = true, [1459005] = true, [1459007] = true,
+    [1466000] = true,
+    [1498000] = true,
+    [1507000] = true,
+    [1525000] = true,
+    [1608000] = true, [1608005] = true,
+    [1625000] = true,
+    [1625500] = true,
+    [1632000] = true,
+    [1674000] = true,
+    [1677000] = true,
+    [1696000] = true,
+    [1723000] = true,
+    [1739000] = true,
+    [20501400] = true, [20501401] = true, [20501402] = true, [20501403] = true,
+    [20501410] = true, [20501411] = true, [20501412] = true, [20501413] = true,
+    [20501420] = true, [20501421] = true, [20501422] = true, [20501423] = true,
+    [20501430] = true, [20501431] = true, [20501432] = true, [20501433] = true,
+    [20501480] = true, [20501481] = true,
+    [20501620] = true, [20501622] = true,
+    [2083] = true, [2084] = true, [2093] = true, [2094] = true,
+}
+
+local bpHardened = {}
+local bpNextScan = 0
+
+local function BP_Now()
+    return tonumber(g_DeltaTimeCount) or 0
+end
+
+local function BP_IsNumber(value)
+    return type(value) == "number"
+end
+
+local function BP_IsBlacklisted(id)
+    if BP_BLACKLIST[id] then return true end
+    if BP_WEAPON_BUFFS[id] then return false end
+    if id >= 6860 and id <= 6869 then return true end
+    if id >= 29510 and id <= 29599 then return true end
+    if id >= 40000 and id <= 40299 then return true end
+    return false
+end
+
+local function BP_HasNegativePrimaryRate(id)
+    local hpRate = GetParamValue(BP_MAX_HP_RATE, id)
+    local mpRate = GetParamValue(BP_MAX_MP_RATE, id)
+    local staminaRate = GetParamValue(BP_MAX_STAMINA_RATE, id)
+    if BP_IsNumber(hpRate) and hpRate < 0.999 then return true end
+    if BP_IsNumber(mpRate) and mpRate < 0.999 then return true end
+    if BP_IsNumber(staminaRate) and staminaRate < 0.999 then return true end
+    return false
+end
+
+local function BP_IsPersistent(id, remaining)
+    if id == nil or id <= 0 then return false end
+    if BP_IsBlacklisted(id) then return false end
+
+    local isWeaponBuff = BP_WEAPON_BUFFS[id] == true
+    if not isWeaponBuff and BP_IsNumber(remaining) and remaining > 0 and remaining <= 0.20 then
+        return false
+    end
+
+    local stateInfo = GetParamValue(PARAM.SpEffectParam.STATE_INFO, id)
+    if not BP_IsNumber(stateInfo) then
+        return false
+    end
+    if stateInfo > 0 or BP_STATUS_STATE_INFO[stateInfo] then
+        return false
+    end
+
+    local iconId = GetParamValue(BP_ICON_ID, id)
+    local hasVisibleIcon = BP_IsNumber(iconId) and iconId > 0
+    if not isWeaponBuff and not hasVisibleIcon then
+        return false
+    end
+
+    if BP_HasNegativePrimaryRate(id) then
+        return false
+    end
+    return true
+end
+
+local function BP_HardenEffect(id)
+    if bpHardened[id] then
+        return
+    end
+    bpHardened[id] = true
+    SetParamValue(BP_ERASE_ON_BONFIRE_RECOVER, id, 0)
+    SetParamValue(BP_DONT_DELETE_ON_DEAD, id, 1)
+end
+
+local function BP_HardenActivePersistentEffects()
+    local found = GetSpEffectsInfo()
+    if found == nil then
+        return
+    end
+    for i = 1, #found, 1 do
+        local item = found[i]
+        local id = item and tonumber(item.ID) or nil
+        local remaining = item and tonumber(item.RemainingDuration) or nil
+        if id ~= nil and not bpHardened[id] and BP_IsPersistent(id, remaining) then
+            BP_HardenEffect(id)
+        end
+    end
+end
+
+function BetterExperienceKeepStatuses_Update()
+    if type(IsLocalPlayer) == "function" and not IsLocalPlayer() then
+        return
+    end
+    local now = BP_Now()
+    if now < bpNextScan then
+        return
+    end
+    bpNextScan = now + BP_SCAN_INTERVAL
+    BP_HardenActivePersistentEffects()
+end
+
+local function BP_OnHkbEvent(state)
+    if type(state) ~= "string" then return end
+    if string.find(state, "Death", 1, true) ~= nil
+        and (type(IsLocalPlayer) ~= "function" or IsLocalPlayer())
+    then
+        BP_HardenActivePersistentEffects()
+    end
+end
+
+if hkbFireEvent ~= nil and rawget(_G, "BetterExperienceKeepStatuses_HkbHooked") ~= true then
+    rawset(_G, "BetterExperienceKeepStatuses_HkbHooked", true)
+    hkbFireEvent = AttachAfter(hkbFireEvent, BP_OnHkbEvent)
+end

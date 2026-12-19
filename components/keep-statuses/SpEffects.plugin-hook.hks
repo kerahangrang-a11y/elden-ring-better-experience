@@ -1,0 +1,44 @@
+
+-- BEGIN BETTER_EXPERIENCE_KEEP_STATUSES_HOOK
+do
+    local source = debug.getinfo(1, "S").source
+    local moduleDir = nil
+    if source ~= nil then
+        source = source:gsub("^@", "")
+        for index = #source, 1, -1 do
+            local character = source:sub(index, index)
+            if character == "/" or character == "\\" then
+                moduleDir = source:sub(1, index):gsub("/", "\\")
+                break
+            end
+        end
+    end
+
+    local modulePath = moduleDir
+        and (moduleDir .. "..\\better_experience\\KeepStatuses.hks")
+        or "mod\\action\\script\\modules\\better_experience\\KeepStatuses.hks"
+    if rawget(_G, "BetterExperienceKeepStatuses_Update") == nil then
+        local chunk, loadError = loadfile(modulePath)
+        if chunk == nil then
+            act(10001, "BetterExperience KeepStatuses load fail: " .. tostring(loadError))
+        else
+            local ok, runError = pcall(chunk)
+            if not ok then
+                act(10001, "BetterExperience KeepStatuses run fail: " .. tostring(runError))
+            end
+        end
+    end
+end
+
+if rawget(_G, "BetterExperienceKeepStatuses_Update") ~= nil
+    and rawget(_G, "BetterExperienceKeepStatuses_Wrapped") ~= true then
+    rawset(_G, "BetterExperienceKeepStatuses_Wrapped", true)
+    local originalSaveSpEffect = SaveSpEffect
+    function SaveSpEffect(map)
+        if type(IsLocalPlayer) == "function" and IsLocalPlayer() then
+            BetterExperienceKeepStatuses_Update()
+        end
+        return originalSaveSpEffect(map)
+    end
+end
+-- END BETTER_EXPERIENCE_KEEP_STATUSES_HOOK

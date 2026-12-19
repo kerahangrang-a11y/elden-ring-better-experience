@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "series": "better-experience",
+  "bundle_version": "0.98.0",
+  "release_date": "2026-12-20",
+  "tested_baseline": {
+    "game": "ELDEN RING 1.17.2 / eldenring.exe 2.7.2.0",
+    "overhaul": "Convergence 3.x",
+    "loader": "me3 0.13.0",
+    "seamless_coop": "2.0.3 local/friends-only",
+    "offline_only": true
+  },
+  "distribution": {
+    "custom_mod_manager_required": false,
+    "release_layout": "standard me3 natives/config folders plus start-better-experience.cmd and profile snippet",
+    "homepage": "https://github.com/kerahangrang-a11y/elden-ring-better-experience"
+  },
+  "main_release": {
+    "tag": "v0.98.0",
+    "assets": [
+      "BetterExperience-Bundle-v0.98.0.zip",
+      "BetterExperience-SpiritAshContract-v1.0.9.zip",
+      "BetterExperience-BossReinforcements-v1.2.13.zip",
+      "BetterExperience-BossPriorityPlans-v1.0.0.zip",
+      "BetterExperience-SpiritAshAttraction-v1.0.12.zip",
+      "BetterExperience-EnemyHealthBalance-v1.1.0.zip",
+      "SHA256SUMS.txt"
+    ]
+  },
+  "history_release": {
+    "tag": "v0.98.0-history",
+    "assets": [
+      "BetterExperience-SpiritAshContract-v1.0.0.zip",
+      "BetterExperience-SpiritAshContract-v1.0.2.zip",
+      "BetterExperience-SpiritAshContract-v1.0.4.zip",
+      "BetterExperience-SpiritAshContract-v1.0.7.zip",
+      "BetterExperience-BossReinforcements-v1.0.0.zip",
+      "BetterExperience-BossReinforcements-v1.1.0.zip",
+      "BetterExperience-BossReinforcements-v1.2.0.zip",
+      "BetterExperience-BossReinforcements-v1.2.3.zip",
+      "BetterExperience-BossReinforcements-v1.2.7.zip",
+      "BetterExperience-BossReinforcements-v1.2.8.zip",
+      "BetterExperience-BossReinforcements-v1.2.11.zip",
+      "BetterExperience-SpiritAshAttraction-v1.0.0.zip",
+      "BetterExperience-SpiritAshAttraction-v1.0.2.zip",
+      "BetterExperience-SpiritAshAttraction-v1.0.8.zip",
+      "BetterExperience-SpiritAshAttraction-v1.0.10.zip",
+      "BetterExperience-EnemyHealthBalance-v1.0.0.zip",
+      "SHA256SUMS-history.txt"
+    ]
+  },
+  "components": [
+    {
+      "id": "better-exp-spirit-ash-contract",
+      "name": "Spirit Ash Contract",
+      "version": "1.0.9",
+      "distribution": "source and native release",
+      "upstream": "ArialSenki/Multiple Spirit Ashes (MIT OR Apache-2.0)",
+      "license": "MIT OR Apache-2.0 / repository MIT"
+    },
+    {
+      "id": "better-exp-boss-reinforcements",
+      "name": "Boss Reinforcements",
+      "version": "1.2.13",
+      "distribution": "source and native release",
+      "upstream": "ArialSenki/NpcSpawner 1.2.2-beta (MIT OR Apache-2.0)",
+      "license": "MIT OR Apache-2.0 / repository MIT"
+    },
+    {
+      "id": "better-exp-boss-priority-plans",
+      "name": "Boss Priority Plans",
+      "version": "1.0.0",
+      "distribution": "config and release",
+      "upstream": "companion config for Boss Reinforcements",
+      "license": "repository MIT"
+    },
+    {
+      "id": "better-exp-spirit-ash-attraction",
+      "name": "Spirit Ash Attraction",
+      "version": "1.0.12",
+      "distribution": "config and release",
+      "upstream": "companion config/source in Boss Reinforcements",
+      "license": "MIT OR Apache-2.0 / repository MIT"
+    },
+    {
+      "id": "better-exp-enemy-health-balance",
+      "name": "Enemy Health Balance",
+      "version": "1.1.0",
+      "distribution": "source and native release",
+      "upstream": "ArialSenki/NativeTweaks r165 reference (MIT)",
+      "license": "MIT / repository MIT"
+    },
+    {
+      "id": "better-exp-death-runes",
+      "name": "Death Runes",
+      "version": "1.0.0",
+      "distribution": "source-only HKS module/hook",
+      "upstream": "original Better Experience code",
+      "license": "repository MIT"
+    },
+    {
+      "id": "better-exp-greatrune-lantern",
+      "name": "Great Rune Lantern",
+      "version": "1.0.0",
+      "distribution": "source-only legacy HKS module/hook",
+      "upstream": "original Better Experience code",
+      "license": "repository MIT"
+    },
+    {
+      "id": "better-exp-keep-statuses",
+      "name": "Keep Statuses",
+      "version": "1.0.0",
+      "distribution": "source-only legacy HKS module/hook",
+      "upstream": "original Better Experience code",
+      "license": "repository MIT"
+    },
+    {
+      "id": "bolus-status-rework",
+      "name": "Bolus Status Rework",
+      "version": "1.0.0",
+      "distribution": "source-only HKS module/hook",
+      "upstream": "original Better Experience code",
+      "license": "repository MIT"
+    }
+  ],
+  "withheld": [
+    {
+      "id": "better-exp-persistent-buffs",
+      "version": "1.35.6-be.2",
+      "reason": "upstream imCioco/EldenRing-Modding has no LICENSE; source and binaries withheld"
+    },
+    {
+      "id": "better-exp-infinite-weapon-buffs",
+      "version": "1.0.2",
+      "reason": "upstream imCioco/EldenRing-Modding has no LICENSE; source and binaries withheld"
+    },
+    {
+      "id": "better-exp-cameo-intel",
+      "version": "1.0.2",
+      "reason": "clean standalone tool/game-data-free patch workflow not ready"
+    }
+  ]
+}

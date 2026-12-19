@@ -1,0 +1,52 @@
+name: Bug Report
+description: Report a reproducible issue with Better Experience.
+title: "[Bug] "
+labels: ["bug", "needs-repro"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not include account tokens, API keys, cookies, save files, personal absolute paths, or private logs.
+        Back up your save before testing. This repository is for offline/local-friends use only.
+  - type: input
+    id: component
+    attributes:
+      label: Component and version
+      placeholder: Better Experience Spirit Ash Contract 1.0.9
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Game / Convergence / me3 versions
+      placeholder: ELDEN RING 1.17.2, Convergence 3.x, me3 0.13.0
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - Offline single-player
+        - Local/friends Seamless Co-op
+        - Other (explain below)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps
+      description: Describe the exact sequence, character/boss/area, and save state.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result and redacted logs
+      description: Include only the minimum redacted log lines and timestamps.

@@ -1,0 +1,19 @@
+# Better Experience profile snippet for me3 0.13.0
+# Append these entries to a COPY of an existing Convergence / Convergence + Seamless profile.
+# Paths are resolved relative to this .me3 file.
+# The example assumes the bundle is extracted/renamed to:
+#   ELDEN RING/Game/BetterExperience
+#
+# Do not overwrite your only base profile. Keep a backup before editing.
+
+[[natives]]
+path = '../BetterExperience/natives/BetterExperience.SpiritAshes.dll'
+optional = false
+
+[[natives]]
+path = '../BetterExperience/natives/BetterExperience.BossReinforcements.dll'
+optional = false
+
+[[natives]]
+path = '../BetterExperience/natives/BetterExperience.EnemyHealthBalance.dll'
+optional = false

@@ -1,0 +1,45 @@
+
+-- BEGIN BETTER_EXPERIENCE_GREAT_RUNE_LANTERN_HOOK
+do
+    local source = debug.getinfo(1, "S").source
+    local moduleDir = nil
+    if source ~= nil then
+        source = source:gsub("^@", "")
+        for index = #source, 1, -1 do
+            local character = source:sub(index, index)
+            if character == "/" or character == "\\" then
+                moduleDir = source:sub(1, index):gsub("/", "\\")
+                break
+            end
+        end
+    end
+
+    local modulePath = moduleDir
+        and (moduleDir .. "..\\better_experience\\GreatRuneLantern.hks")
+        or "mod\\action\\script\\modules\\better_experience\\GreatRuneLantern.hks"
+    if rawget(_G, "BetterExperienceGreatRuneLantern_Update") == nil then
+        local chunk, loadError = loadfile(modulePath)
+        if chunk == nil then
+            act(10001, "BetterExperience GreatRuneLantern load fail: " .. tostring(loadError))
+        else
+            local ok, runError = pcall(chunk)
+            if not ok then
+                act(10001, "BetterExperience GreatRuneLantern run fail: " .. tostring(runError))
+            end
+        end
+    end
+end
+
+if rawget(_G, "BetterExperienceGreatRuneLantern_Update") ~= nil
+    and rawget(_G, "BetterExperienceGreatRuneLantern_Wrapped") ~= true then
+    rawset(_G, "BetterExperienceGreatRuneLantern_Wrapped", true)
+    local originalModdedUpdate = ModdedUpdate
+    function ModdedUpdate(...)
+        local result = originalModdedUpdate(...)
+        if type(IsLocalPlayer) == "function" and IsLocalPlayer() then
+            BetterExperienceGreatRuneLantern_Update()
+        end
+        return result
+    end
+end
+-- END BETTER_EXPERIENCE_GREAT_RUNE_LANTERN_HOOK

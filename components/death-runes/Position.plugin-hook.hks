@@ -1,0 +1,42 @@
+
+-- BEGIN BETTER_EXPERIENCE_DEATH_RUNES_HOOK
+do
+    local source = debug.getinfo(1, "S").source
+    local moduleDir = nil
+    if source ~= nil then
+        source = source:gsub("^@", "")
+        for index = #source, 1, -1 do
+            local character = source:sub(index, index)
+            if character == "/" or character == "\\" then
+                moduleDir = source:sub(1, index):gsub("/", "\\")
+                break
+            end
+        end
+    end
+
+    local modulePath = moduleDir
+        and (moduleDir .. "..\\better_experience\\DeathRunes.hks")
+        or "mod\\action\\script\\modules\\better_experience\\DeathRunes.hks"
+    if rawget(_G, "BetterExperienceDeathRunes_Update") == nil then
+        local chunk, loadError = loadfile(modulePath)
+        if chunk == nil then
+            act(10001, "BetterExperience DeathRunes load fail: " .. tostring(loadError))
+        else
+            local ok, runError = pcall(chunk)
+            if not ok then
+                act(10001, "BetterExperience DeathRunes run fail: " .. tostring(runError))
+            end
+        end
+    end
+end
+
+if rawget(_G, "BetterExperienceDeathRunes_Update") ~= nil
+    and rawget(_G, "BetterExperienceDeathRunes_Wrapped") ~= true then
+    rawset(_G, "BetterExperienceDeathRunes_Wrapped", true)
+    local originalMonitorPosition = MonitorPosition
+    function MonitorPosition(...)
+        BetterExperienceDeathRunes_Update()
+        return originalMonitorPosition(...)
+    end
+end
+-- END BETTER_EXPERIENCE_DEATH_RUNES_HOOK

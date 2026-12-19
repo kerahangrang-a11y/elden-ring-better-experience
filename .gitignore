@@ -1,0 +1,33 @@
+# Build and runtime artifacts
+target/
+**/target/
+build/
+**/build/
+obj/
+**/obj/
+out/
+**/out/
+%LOCALAPPDATA%/
+
+# Local or generated files
+*.log
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.zip
+*.7z
+*.dll
+*.exe
+*.pdb
+*.bin
+*.dcx
+*.bnd
+*.sl2
+*.co2
+*.bak
+*.local
+.env
+__pycache__/
+*.pyc
+.DS_Store

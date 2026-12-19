@@ -1,0 +1,43 @@
+
+-- BEGIN BOLUS_PLUGIN_HOOK
+do
+    local source = debug.getinfo(1, "S").source
+    local moduleDir = nil
+    if source ~= nil then
+        source = source:gsub("^@", "")
+        for index = #source, 1, -1 do
+            local character = source:sub(index, index)
+            if character == "/" or character == "\\" then
+                moduleDir = source:sub(1, index):gsub("/", "\\")
+                break
+            end
+        end
+    end
+
+    local modulePath = moduleDir and (moduleDir .. "..\\..\\bolus_plugin\\BolusPlugin.hks")
+        or "bolus_patch\\action\\script\\modules\\bolus_plugin\\BolusPlugin.hks"
+    if rawget(_G, "BolusPlugin_BeforeConsume") == nil then
+        local chunk, loadError = loadfile(modulePath)
+        if chunk == nil then
+            act(10001, "BolusPlugin load fail: " .. tostring(loadError))
+        else
+            local ok, runError = pcall(chunk)
+            if not ok then
+                act(10001, "BolusPlugin run fail: " .. tostring(runError))
+            end
+        end
+    end
+end
+
+if rawget(_G, "BolusPlugin_BeforeConsume") ~= nil
+    and rawget(_G, "BolusPlugin_ConsumeWrapped") ~= true then
+    rawset(_G, "BolusPlugin_ConsumeWrapped", true)
+    local originalConsumeItemDetection = ConsumeItemDetection
+    function ConsumeItemDetection()
+        if BolusPlugin_BeforeConsume() == true then
+            return true
+        end
+        return originalConsumeItemDetection()
+    end
+end
+-- END BOLUS_PLUGIN_HOOK

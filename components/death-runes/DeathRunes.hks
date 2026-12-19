@@ -1,0 +1,41 @@
+-- Better Experience: keep the game's rune-loss protection active.
+-- SpEffect 511019 is the Twiggy Cracked Tear effect.
+
+local TARGET_EFFECT_ID = 511019
+local CHECK_INTERVAL_SECONDS = 0.25
+local lastCheck = nil
+
+local function HasTargetEffect()
+    if type(GetSpEffectsInfo) ~= "function" then
+        return false
+    end
+    local effects = GetSpEffectsInfo()
+    if type(effects) ~= "table" then
+        return false
+    end
+    for i = 1, #effects do
+        local effect = effects[i]
+        if effect ~= nil and effect.ID == TARGET_EFFECT_ID then
+            return true
+        end
+    end
+    return false
+end
+
+function BetterExperienceDeathRunes_Update()
+    local now = g_DeltaTimeCount or 0
+    if lastCheck ~= nil and now >= lastCheck and now - lastCheck < CHECK_INTERVAL_SECONDS then
+        return
+    end
+    lastCheck = now
+
+    if type(IsLocalPlayer) == "function" and not IsLocalPlayer() then
+        return
+    end
+    if HasTargetEffect() then
+        return
+    end
+    if type(act) == "function" and AddSpEffect ~= nil then
+        act(AddSpEffect, TARGET_EFFECT_ID)
+    end
+end

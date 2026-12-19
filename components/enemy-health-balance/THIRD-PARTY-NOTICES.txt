@@ -1,0 +1,17 @@
+Better Experience: Enemy Health Balance
+=======================================
+
+Boss classification and the in-memory NpcParam.hp scaling approach were
+informed by:
+
+  ArialSenki/NativeTweaks r165
+  Commit: 3b1adc9a10dd63a86f71b19426dd6b13e9aff1cb
+  https://github.com/ArialSenki/NativeTweaks
+  License: MIT
+  Copyright (c) 2026 ArialSenki
+
+The fromsoftware-rs SDK is vendored under MIT OR Apache-2.0. See
+LICENSES/fromsoftware-rs-MIT.txt.
+
+Elden Ring belongs to FromSoftware and Bandai Namco. This project ships no
+game files and is intended for offline use with Easy Anti-Cheat disabled.

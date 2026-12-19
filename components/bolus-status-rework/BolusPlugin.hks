@@ -1,0 +1,122 @@
+-- ER Bolus Plugin: on-use cleanse + 3-minute defensive buff.
+-- The buff itself is applied by the original Goods/SpEffect rows in regulation.bin.
+
+local BOLUS_GROUPS = {
+    {
+        goodsId = 900,
+        buffId = 3060,
+        statusType = 1,
+        clearIds = { 106275 },
+    },
+    {
+        goodsId = 910,
+        buffId = 3050,
+        statusType = 3,
+        clearIds = { 105275 },
+    },
+    {
+        goodsId = 920,
+        buffId = 3092,
+        statusType = 5,
+        clearIds = { 107725 },
+    },
+    {
+        goodsId = 930,
+        buffId = 3055,
+        statusType = 6,
+        clearIds = { 105725 },
+    },
+    {
+        goodsId = 940,
+        buffId = 3070,
+        statusType = 2,
+        clearIds = { 107275 },
+    },
+    {
+        goodsId = 950,
+        buffId = 3090,
+        statusType = 4,
+        clearIds = { 108275 },
+    },
+    {
+        goodsId = 960,
+        buffId = 3065,
+        statusType = 7,
+        clearIds = { 6775, 26250 },
+    },
+}
+
+local BOLUS_BY_GOODS = {}
+for i = 1, #BOLUS_GROUPS do
+    BOLUS_BY_GOODS[BOLUS_GROUPS[i].goodsId] = BOLUS_GROUPS[i]
+end
+
+local function BolusPluginCollectActiveEffects()
+    local active = {}
+    if type(GetSpEffectsInfo) ~= "function" then
+        return active
+    end
+    local effects = GetSpEffectsInfo()
+    if effects == nil then
+        return active
+    end
+    for i = 1, #effects do
+        local effectId = effects[i].ID
+        if effectId ~= nil then
+            active[effectId] = true
+        end
+    end
+    return active
+end
+
+local function BolusPluginClearStatus(group, activeEffects)
+    for i = 1, #group.clearIds do
+        local effectId = group.clearIds[i]
+        if activeEffects[effectId] then
+            act(ClearSpEffect, effectId)
+        end
+    end
+
+    if type(GetStatusEffectInfo) == "function" then
+        local statusInfo = GetStatusEffectInfo(group.statusType)
+        if statusInfo ~= nil and statusInfo.current ~= nil and statusInfo.maximum ~= nil then
+            local maximum = GetPointerValue(statusInfo.maximum)
+            if maximum ~= nil then
+                -- In Status.hks the gauge counts down from maximum to zero.
+                SetPointerValue(statusInfo.current, maximum)
+            end
+        end
+    end
+end
+
+function BolusPlugin_BeforeConsume()
+    if type(IsLocalPlayer) == "function" and not IsLocalPlayer() then
+        return false
+    end
+    if type(GetCurrentQuickItemId) ~= "function" then
+        return false
+    end
+
+    local goodsId = GetCurrentQuickItemId()
+    if goodsId == nil then
+        return false
+    end
+
+    local group = BOLUS_BY_GOODS[goodsId]
+    if group == nil then
+        return false
+    end
+
+    local activeEffects = BolusPluginCollectActiveEffects()
+    if activeEffects[group.buffId] then
+        -- Returning true cancels the item-use action in c0000.hks.
+        return true
+    end
+
+    BolusPluginClearStatus(group, activeEffects)
+    return false
+end
+
+if type(act) == "function" and type(ExposeDebugPrint) == "number" then
+    act(ExposeDebugPrint, "[BolusPlugin] loaded (7 bolus groups)")
+end

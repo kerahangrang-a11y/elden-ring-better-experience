@@ -1,0 +1,26 @@
+[package]
+name = "better-experience-enemy-health-balance"
+version = "1.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+eldenring = { path = "vendor/fromsoftware-rs/crates/eldenring" }
+fromsoftware-shared = { path = "vendor/fromsoftware-rs/crates/shared" }
+
+[dependencies.windows]
+version = "0.61"
+features = [
+    "Win32_Foundation",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+]
+
+[lib]
+name = "better_experience_enemy_health_balance"
+crate-type = ["cdylib"]
+
+[profile.release]
+debug = 2
+strip = "none"

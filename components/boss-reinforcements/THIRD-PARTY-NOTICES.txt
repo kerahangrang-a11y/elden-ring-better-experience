@@ -1,0 +1,22 @@
+Better Experience: Boss Reinforcements
+======================================
+
+The low-level character spawning, catalog, Boss fixes, and configuration code
+in third_party/NpcSpawner is copied from:
+
+  ArialSenki/NpcSpawner 1.2.2-beta
+  Commit: 3fef5f8dc1753a86a67008e7a797d0ec6b08782d
+  https://github.com/ArialSenki/NpcSpawner
+  License: MIT OR Apache-2.0
+
+Original copyright: Copyright (c) 2026 ArialSenki.
+See LICENSES/NpcSpawner-MIT.txt and LICENSES/NpcSpawner-APACHE.txt.
+
+The catalog data includes NpcParam names from Smithbox (MIT) and map-zone data
+derived from Elden Ring map files by NpcSpawner's build tools. See
+third_party/NpcSpawner/mod/data/smithbox/SOURCE.txt and LICENSE.txt.
+
+fromsoftware-rs is vendored by NpcSpawner under MIT OR Apache-2.0.
+
+Elden Ring belongs to FromSoftware and Bandai Namco. This project ships no
+game files and is intended for offline use with Easy Anti-Cheat disabled.

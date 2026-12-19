@@ -1,0 +1,34 @@
+-- Better Experience: keep active Great Runes and the lantern lit.
+-- Follows Convergence's permanent toggle-blessing pattern by setting the
+-- runtime SpEffectParam flags that control rest and death cleanup.
+
+local GR_BIT = 7
+local GR_ERASE_ON_BONFIRE_RECOVER = { 15, 0x164, GR_BIT, 2 }
+local GR_DONT_DELETE_ON_DEAD = { 15, 0x259, GR_BIT, 2 }
+
+local GR_TARGET_IDS = {
+    [600] = true,  -- Godrick's Great Rune
+    [610] = true,  -- Radahn's Great Rune
+    [620] = true,  -- Morgott's Great Rune
+    [630] = true,  -- Rykard's Great Rune
+    [640] = true,  -- Mohg's Great Rune
+    [650] = true,  -- Malenia's Great Rune
+    [3245] = true, -- Lantern - Right
+}
+
+local grHardened = false
+
+local function GR_HardenTargets()
+    if grHardened then
+        return
+    end
+    grHardened = true
+    for effectId in pairs(GR_TARGET_IDS) do
+        SetParamValue(GR_ERASE_ON_BONFIRE_RECOVER, effectId, 0)
+        SetParamValue(GR_DONT_DELETE_ON_DEAD, effectId, 1)
+    end
+end
+
+function BetterExperienceGreatRuneLantern_Update()
+    GR_HardenTargets()
+end
