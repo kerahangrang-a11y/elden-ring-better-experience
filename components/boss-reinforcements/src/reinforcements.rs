@@ -4,7 +4,7 @@ use std::{
 };
 
 use eldenring::{
-    cs::{CSFeManImp, CSHavokMan, EnemyIns, GameDataMan, WorldChrMan},
+    cs::{BlockId, CSFeManImp, CSHavokMan, EnemyIns, GameDataMan, WorldChrMan},
     position::{HavokPosition, PositionDelta},
 };
 use fromsoftware_shared::{FromStatic, Superclass};
@@ -16,6 +16,7 @@ use npc_spawner::{
 };
 
 use crate::{
+    activation,
     attraction::{
         ATTRACTION_INI_NAME, AttractionConfig, current_player_strength_region_level, region_curve,
         region_level_from_zone_ids,
@@ -39,6 +40,14 @@ const PLAYER_MIN_SPAWN_DISTANCE: f32 = 2.5;
 const COMBAT_CLASS_SCAN_RADIUS: f32 = 45.0;
 const CAMEO_ANNOUNCEMENT_SECONDS: f32 = 4.5;
 const CAMEO_TEXT_SLOT: usize = 0;
+const FALLBACK_MAX_HORIZONTAL_DISTANCE: f32 = 45.0;
+const FALLBACK_MAX_HEIGHT_DELTA: f32 = 12.0;
+const FALLBACK_DISENGAGE_DISTANCE: f32 = 60.0;
+const FALLBACK_DISENGAGE_HEIGHT: f32 = 18.0;
+const FALLBACK_DISENGAGE_TIMEOUT: Duration = Duration::from_secs(15);
+const LOCAL_ZONE_SCAN_RADIUS: f32 = 60.0;
+const LOCAL_ZONE_SCAN_HEIGHT: f32 = 18.0;
+const MAX_RELIABLE_ENTRY_ZONES: usize = 12;
 
 const HOSTILE_ENEMY_TEAMS: [u8; 12] = [6, 7, 9, 11, 23, 24, 29, 33, 48, 50, 51, 60];
 
@@ -229,12 +238,17 @@ struct Encounter {
     cap_wait_logged: bool,
     priority: Option<PriorityRuntime>,
     announcement_until: Option<Instant>,
+    fallback: bool,
+    fallback_last_hp: i32,
+    fallback_disengage_since: Option<Instant>,
 }
 
 pub struct Controller {
     config: ReinfConfig,
     cameo_strength: AttractionConfig,
     priority_book: PriorityPlanBook,
+    activation_gate: activation::Gate,
+    activation_active: bool,
     next_config_check: Option<Instant>,
     active: Option<Encounter>,
     fight_ended_since: Option<Instant>,
@@ -248,6 +262,8 @@ impl Default for Controller {
             config: ReinfConfig::default(),
             cameo_strength: AttractionConfig::default(),
             priority_book: PriorityPlanBook::default(),
+            activation_gate: activation::Gate::Legacy,
+            activation_active: true,
             next_config_check: None,
             active: None,
             fight_ended_since: None,
@@ -277,20 +293,51 @@ impl Controller {
         world: &mut WorldChrMan,
         arena: &mut Arena,
         player: &PlayerView,
+        block_id: BlockId,
         player_dead: bool,
     ) {
         let now = Instant::now();
         if self.next_config_check.is_none_or(|at| now >= at) {
             self.next_config_check = Some(now + Duration::from_secs(1));
-            if let Some(dir) = log::dir() {
+            let snapshot = log::dir()
+                .map(activation::load)
+                .unwrap_or(activation::SnapshotState::Missing);
+            let gate = snapshot.gate(activation::CORE_ACTIVATION_ID);
+            if self.activation_gate != gate {
+                self.activation_gate = gate;
+                let detail = match &snapshot {
+                    activation::SnapshotState::Invalid(error) => {
+                        format!("; invalid snapshot: {error}")
+                    }
+                    _ => String::new(),
+                };
+                log::line(
+                    true,
+                    format_args!("boss core activation gate: {gate:?}{detail}"),
+                );
+            }
+            self.activation_active = gate != activation::Gate::Inactive;
+            if self.activation_active
+                && let Some(dir) = log::dir()
+            {
                 let ini_path = dir.join(INI_NAME);
                 self.config = ReinfConfig::load(&ini_path);
-                self.cameo_strength =
-                    AttractionConfig::load(&dir.join(ATTRACTION_INI_NAME)).unwrap_or_default();
-                self.priority_book = PriorityPlanBook::load(&dir.join(PLAN_INI_NAME));
+                self.cameo_strength = if snapshot.allows(activation::ATTRACTION_ACTIVATION_ID) {
+                    AttractionConfig::load(&dir.join(ATTRACTION_INI_NAME)).unwrap_or_default()
+                } else {
+                    AttractionConfig::default()
+                };
+                self.priority_book = if snapshot.allows(activation::PRIORITY_PLANS_ACTIVATION_ID) {
+                    PriorityPlanBook::load(&dir.join(PLAN_INI_NAME))
+                } else {
+                    PriorityPlanBook::default()
+                };
+            } else {
+                self.cameo_strength = AttractionConfig::default();
+                self.priority_book = PriorityPlanBook::default();
             }
         }
-        if !self.config.enabled {
+        if !self.activation_active || !self.config.enabled {
             self.cleanup(world, arena, "disabled");
             return;
         }
@@ -304,9 +351,9 @@ impl Controller {
         }
 
         #[cfg(feature = "boss-test-harness")]
-        let (fight, fallback_boss) = (true, None::<BossView>);
+        let (fight, fallback_boss, native_boss) = (true, None::<BossView>, false);
         #[cfg(not(feature = "boss-test-harness"))]
-        let (fight, fallback_boss) = {
+        let (fight, fallback_boss, native_boss) = {
             let vanilla_fight = boss_fight_active().unwrap_or(false);
             if vanilla_fight {
                 (
@@ -315,14 +362,24 @@ impl Controller {
                         find_active_boss(world, player.pos, self.config.boss_search_radius)
                             .unwrap_or_else(game_boss_flag_fallback),
                     ),
+                    true,
                 )
+            } else if let Some(boss) = find_boss_bar_boss(world) {
+                (true, Some(boss), true)
             } else {
                 let active_id = self.active.as_ref().map(|encounter| encounter.boss_npc_id);
-                let boss = find_boss_bar_boss(world)
-                    .or_else(|| find_convergence_boss(world, player, &self.config, active_id));
-                (boss.is_some(), boss)
+                let boss = find_convergence_boss(world, player, &self.config, active_id);
+                (boss.is_some(), boss, false)
             }
         };
+        let active_fallback = self
+            .active
+            .as_ref()
+            .is_some_and(|encounter| encounter.fallback);
+        if active_fallback && !native_boss && fallback_boss.is_none() {
+            self.track_fallback_disengagement(world, arena, player, now);
+            return;
+        }
         if !fight {
             if self.active.is_some() {
                 let since = *self.fight_ended_since.get_or_insert(now);
@@ -343,6 +400,7 @@ impl Controller {
                 catalog::entry_of(npc_id).map(|entry| BossView {
                     npc_id,
                     hp: entry.hp as i32,
+                    current_hp: entry.hp as i32,
                     source: "harness",
                 })
             });
@@ -351,7 +409,7 @@ impl Controller {
             let Some(boss) = boss else {
                 return;
             };
-            let zones = boss_zones(world, &boss, player.pos);
+            let zones = boss_zones(world, &boss, player.pos, block_id);
             let world_classes = world_combat_classes(world, player.pos);
             let mut class_labels: Vec<&str> =
                 world_classes.iter().map(|class| class.label()).collect();
@@ -425,6 +483,9 @@ impl Controller {
                 cap_wait_logged: false,
                 priority,
                 announcement_until: None,
+                fallback: is_fallback_source(boss.source),
+                fallback_last_hp: boss.current_hp,
+                fallback_disengage_since: None,
             });
         }
 
@@ -559,6 +620,7 @@ impl Controller {
                     false,
                     config.fallback_modal_text_id,
                     config.fallback_notification_text_id,
+                    config.log_enabled,
                 );
                 Some((line, shown, style, text_source))
             } else {
@@ -841,6 +903,71 @@ impl Controller {
         }
         self.fight_ended_since = None;
     }
+
+    fn track_fallback_disengagement(
+        &mut self,
+        world: &mut WorldChrMan,
+        arena: &mut Arena,
+        player: &PlayerView,
+        now: Instant,
+    ) {
+        let cleanup = {
+            let Some(encounter) = self.active.as_mut().filter(|encounter| encounter.fallback)
+            else {
+                return;
+            };
+            let snapshot = find_boss_snapshot_by_id(
+                world,
+                encounter.boss_npc_id,
+                player.pos,
+                self.config
+                    .boss_search_radius
+                    .max(FALLBACK_DISENGAGE_DISTANCE + 20.0),
+            );
+            let Some(snapshot) = snapshot else {
+                return self.cleanup(world, arena, "fallback_disengaged");
+            };
+            let horizontal_distance = distance_2d(
+                [snapshot.position[0], snapshot.position[2]],
+                [player.pos[0], player.pos[2]],
+            )
+            .sqrt();
+            let vertical_distance = (snapshot.position[1] - player.pos[1]).abs();
+            if snapshot.current_hp != encounter.fallback_last_hp {
+                encounter.fallback_last_hp = snapshot.current_hp;
+                encounter.fallback_disengage_since = None;
+            }
+            let global_combat = player.target.is_some();
+            let elapsed = if global_combat {
+                encounter.fallback_disengage_since = None;
+                None
+            } else {
+                let since = *encounter.fallback_disengage_since.get_or_insert(now);
+                Some(now.saturating_duration_since(since))
+            };
+            fallback_should_clear(
+                horizontal_distance,
+                vertical_distance,
+                global_combat,
+                elapsed,
+            )
+        };
+        if cleanup {
+            self.cleanup(world, arena, "fallback_disengaged");
+        }
+    }
+}
+
+fn fallback_should_clear(
+    horizontal_distance: f32,
+    vertical_distance: f32,
+    global_combat: bool,
+    disengaged_for: Option<Duration>,
+) -> bool {
+    horizontal_distance > FALLBACK_DISENGAGE_DISTANCE
+        || vertical_distance > FALLBACK_DISENGAGE_HEIGHT
+        || (!global_combat
+            && disengaged_for.is_some_and(|elapsed| elapsed >= FALLBACK_DISENGAGE_TIMEOUT))
 }
 
 fn field_unit_weight(slots: &[Slot], skip: Option<usize>) -> u32 {
@@ -1019,7 +1146,15 @@ fn spawn_slot_batch(
 struct BossView {
     npc_id: u32,
     hp: i32,
+    current_hp: i32,
     source: &'static str,
+}
+
+fn is_fallback_source(source: &str) -> bool {
+    matches!(
+        source,
+        "boss_marker_fallback" | "locked_hp_fallback" | "scripted_boss_override"
+    )
 }
 
 fn boss_fight_active() -> Option<bool> {
@@ -1031,6 +1166,7 @@ fn game_boss_flag_fallback() -> BossView {
     BossView {
         npc_id: 0,
         hp: 0,
+        current_hp: 0,
         source: "game_boss_flag",
     }
 }
@@ -1061,6 +1197,7 @@ fn find_active_boss(world: &WorldChrMan, player_pos: [f32; 3], radius: f32) -> O
                     BossView {
                         npc_id,
                         hp: chr.modules.data.max_hp,
+                        current_hp: chr.modules.data.hp,
                         source: "vanilla_flag",
                     },
                 ));
@@ -1088,6 +1225,7 @@ fn find_boss_bar_boss(world: &WorldChrMan) -> Option<BossView> {
         return Some(BossView {
             npc_id: chr.npc_param_id.max(0) as u32,
             hp: chr.modules.data.max_hp,
+            current_hp: chr.modules.data.hp,
             source: "boss_bar",
         });
     }
@@ -1104,8 +1242,10 @@ fn find_convergence_boss(
     config: &ReinfConfig,
     active_id: Option<u32>,
 ) -> Option<BossView> {
-    let max_d2 = config.boss_search_radius * config.boss_search_radius;
-    let mut best: Option<((u8, u8, u8, i32, u32), BossView)> = None;
+    let max_distance = config
+        .boss_search_radius
+        .min(FALLBACK_MAX_HORIZONTAL_DISTANCE);
+    let mut best: Option<((u8, u8, u8, u8, i32, u32), BossView)> = None;
     for block in world.world_block_chr.iter() {
         if block.chr_set.capacity == 0 {
             continue;
@@ -1116,11 +1256,14 @@ fn find_convergence_boss(
             }
             let pos = chr.modules.physics.position;
             let d2 = distance_2d([pos.0, pos.2], [player.pos[0], player.pos[2]]);
-            if d2 > max_d2 {
+            let horizontal_distance = d2.sqrt();
+            let vertical_distance = (pos.1 - player.pos[1]).abs();
+            if horizontal_distance > max_distance {
                 continue;
             }
             let npc_id = chr.npc_param_id.max(0) as u32;
             let max_hp = chr.modules.data.max_hp;
+            let current_hp = chr.modules.data.hp;
             let locked = player
                 .target
                 .is_some_and(|target| distance_3d([pos.0, pos.1, pos.2], target) <= 3.0);
@@ -1129,17 +1272,30 @@ fn find_convergence_boss(
             if !boss_candidate_eligible(
                 active_id,
                 npc_id,
-                locked,
                 boss_like,
                 max_hp,
                 config.fallback_boss_min_hp as i32,
             ) {
                 continue;
             }
+            let evidence = FallbackEngagement {
+                horizontal_distance,
+                vertical_distance,
+                current_hp,
+                max_hp,
+                locked_on: locked,
+                hostile_ai_targeting_player: locked && player.target.is_some(),
+                player_in_combat: player.target.is_some(),
+                max_horizontal_distance: max_distance,
+            };
+            if !fallback_engaged(evidence) {
+                continue;
+            }
             let preferred = active_id == Some(npc_id);
             let rank = (
                 u8::from(preferred),
                 u8::from(locked),
+                u8::from(current_hp < max_hp),
                 u8::from(boss_like),
                 max_hp,
                 npc_id,
@@ -1150,10 +1306,13 @@ fn find_convergence_boss(
                     BossView {
                         npc_id,
                         hp: max_hp,
+                        current_hp,
                         source: if scripted_override {
                             "scripted_boss_override"
+                        } else if active_id == Some(npc_id) {
+                            "active_boss"
                         } else {
-                            "locked_hp_fallback"
+                            "boss_marker_fallback"
                         },
                     },
                 ));
@@ -1161,6 +1320,34 @@ fn find_convergence_boss(
         }
     }
     best.map(|(_, boss)| boss)
+}
+
+#[derive(Clone, Copy, Debug)]
+struct FallbackEngagement {
+    horizontal_distance: f32,
+    vertical_distance: f32,
+    current_hp: i32,
+    max_hp: i32,
+    locked_on: bool,
+    hostile_ai_targeting_player: bool,
+    player_in_combat: bool,
+    max_horizontal_distance: f32,
+}
+
+fn fallback_engaged(evidence: FallbackEngagement) -> bool {
+    let max_distance = evidence
+        .max_horizontal_distance
+        .min(FALLBACK_MAX_HORIZONTAL_DISTANCE);
+    if evidence.horizontal_distance > max_distance
+        || evidence.vertical_distance > FALLBACK_MAX_HEIGHT_DELTA
+    {
+        return false;
+    }
+    let damaged = evidence.current_hp > 0 && evidence.current_hp < evidence.max_hp;
+    let hostile_ai_engaged = evidence.hostile_ai_targeting_player && evidence.player_in_combat;
+    let locked_in_range =
+        evidence.locked_on && evidence.horizontal_distance <= FALLBACK_MAX_HORIZONTAL_DISTANCE;
+    damaged || hostile_ai_engaged || locked_in_range
 }
 
 /// Convergence can promote a low-HP field row into a scripted boss without
@@ -1174,13 +1361,11 @@ fn is_scripted_boss_override(npc_id: u32) -> bool {
 fn boss_candidate_eligible(
     active_id: Option<u32>,
     npc_id: u32,
-    locked: bool,
     boss_like: bool,
     max_hp: i32,
     min_hp: i32,
 ) -> bool {
     active_id == Some(npc_id)
-        || locked
         || (boss_like && (max_hp >= min_hp || is_scripted_boss_override(npc_id)))
 }
 
@@ -1190,8 +1375,24 @@ fn find_boss_position_by_id(
     player_pos: [f32; 3],
     radius: f32,
 ) -> Option<[f32; 3]> {
+    find_boss_snapshot_by_id(world, boss_npc_id, player_pos, radius)
+        .map(|snapshot| snapshot.position)
+}
+
+#[derive(Clone, Copy)]
+struct EnemySnapshot {
+    position: [f32; 3],
+    current_hp: i32,
+}
+
+fn find_boss_snapshot_by_id(
+    world: &WorldChrMan,
+    boss_npc_id: u32,
+    player_pos: [f32; 3],
+    radius: f32,
+) -> Option<EnemySnapshot> {
     let max_d2 = radius * radius;
-    let mut best: Option<(f32, [f32; 3])> = None;
+    let mut best: Option<(f32, EnemySnapshot)> = None;
     for block in world.world_block_chr.iter() {
         if block.chr_set.capacity == 0 {
             continue;
@@ -1209,11 +1410,17 @@ fn find_boss_position_by_id(
                 continue;
             }
             if best.as_ref().is_none_or(|(best_d2, _)| d2 < *best_d2) {
-                best = Some((d2, [pos.0, pos.1, pos.2]));
+                best = Some((
+                    d2,
+                    EnemySnapshot {
+                        position: [pos.0, pos.1, pos.2],
+                        current_hp: chr.modules.data.hp,
+                    },
+                ));
             }
         }
     }
-    best.map(|(_, position)| position)
+    best.map(|(_, snapshot)| snapshot)
 }
 
 pub(crate) fn world_combat_classes(
@@ -1245,21 +1452,59 @@ pub(crate) fn world_combat_classes(
     classes
 }
 
-fn boss_zones(world: &WorldChrMan, boss: &BossView, player_pos: [f32; 3]) -> Vec<u16> {
-    if boss.npc_id != 0
-        && let Some(entry) = catalog::entry_of(boss.npc_id)
-        && !entry.zones.is_empty()
-    {
-        return entry.zones.to_vec();
+fn boss_zones(
+    world: &WorldChrMan,
+    boss: &BossView,
+    player_pos: [f32; 3],
+    block_id: BlockId,
+) -> Vec<u16> {
+    let declared = (boss.npc_id != 0)
+        .then(|| catalog::entry_of(boss.npc_id))
+        .flatten()
+        .map_or(&[][..], |entry| entry.zones);
+    let local = nearby_local_enemy_zones(world, player_pos, boss.npc_id);
+    let block = map_block_zones(block_id);
+    resolve_boss_zones(declared, &local, block)
+}
+
+fn resolve_boss_zones(declared: &[u16], local: &[u16], block: &[u16]) -> Vec<u16> {
+    if !local.is_empty() {
+        return unique_zones(local);
     }
-    if let Some(zones) = nearest_known_enemy_zones(world, player_pos) {
-        return zones;
+    if !declared.is_empty() && declared.len() <= MAX_RELIABLE_ENTRY_ZONES {
+        return unique_zones(declared);
+    }
+    if !block.is_empty() {
+        return unique_zones(block);
     }
     Vec::new()
 }
 
-fn nearest_known_enemy_zones(world: &WorldChrMan, player_pos: [f32; 3]) -> Option<Vec<u16>> {
-    let mut best: Option<(f32, Vec<u16>)> = None;
+fn unique_zones(zones: &[u16]) -> Vec<u16> {
+    let mut zones = zones.to_vec();
+    zones.sort_unstable();
+    zones.dedup();
+    zones
+}
+
+pub(crate) fn local_zone_fallback(
+    world: &WorldChrMan,
+    player_pos: [f32; 3],
+    block_id: BlockId,
+) -> Vec<u16> {
+    let local = nearby_local_enemy_zones(world, player_pos, 0);
+    if !local.is_empty() {
+        return local;
+    }
+    unique_zones(map_block_zones(block_id))
+}
+
+fn nearby_local_enemy_zones(
+    world: &WorldChrMan,
+    player_pos: [f32; 3],
+    excluded_boss_id: u32,
+) -> Vec<u16> {
+    let mut zones = HashSet::new();
     for block in world.world_block_chr.iter() {
         if block.chr_set.capacity == 0 {
             continue;
@@ -1268,20 +1513,131 @@ fn nearest_known_enemy_zones(world: &WorldChrMan, player_pos: [f32; 3]) -> Optio
             if chr.as_subclass::<EnemyIns>().is_none() || chr.modules.data.hp <= 0 {
                 continue;
             }
-            let pos = chr.modules.physics.position;
-            let d2 = distance_2d([pos.0, pos.2], [player_pos[0], player_pos[2]]);
-            if best.as_ref().is_some_and(|(best_d2, _)| d2 >= *best_d2) {
+            let npc_id = chr.npc_param_id.max(0) as u32;
+            if npc_id == excluded_boss_id {
                 continue;
             }
-            let Some(entry) = catalog::entry_of(chr.npc_param_id.max(0) as u32) else {
+            let pos = chr.modules.physics.position;
+            let distance = distance_2d([pos.0, pos.2], [player_pos[0], player_pos[2]]);
+            if distance > LOCAL_ZONE_SCAN_RADIUS
+                || (pos.1 - player_pos[1]).abs() > LOCAL_ZONE_SCAN_HEIGHT
+            {
+                continue;
+            }
+            let Some(entry) = catalog::entry_of(npc_id) else {
                 continue;
             };
-            if !entry.zones.is_empty() {
-                best = Some((d2, entry.zones.to_vec()));
+            if !HOSTILE_ENEMY_TEAMS.contains(&entry.team)
+                || entry.battle_goal.is_some_and(|goal| goal <= 0)
+                || entry.zones.is_empty()
+                || entry.zones.len() > MAX_RELIABLE_ENTRY_ZONES
+            {
+                continue;
             }
+            zones.extend(entry.zones.iter().copied());
         }
     }
-    best.map(|(_, zones)| zones)
+    unique_zones(&zones.into_iter().collect::<Vec<_>>())
+}
+
+fn map_block_zones(block_id: BlockId) -> &'static [u16] {
+    match (block_id.area(), block_id.block()) {
+        (10, 0) => &[96],
+        (10, 1) => &[79],
+        (11, 0) => &[85],
+        (11, 5) => &[84],
+        (11, 10) => &[89],
+        (12, 1 | 4) => &[77],
+        (12, 2 | 7 | 8 | 9) => &[92],
+        (12, 3) => &[81],
+        (12, 5) => &[88],
+        (13, 0) => &[80],
+        (14, 0) => &[76],
+        (15, 0) => &[87],
+        (16, 0) => &[99],
+        (18, 0) => &[97],
+        (19, 0) => &[95],
+        (20, 0) => &[78],
+        (20, 1) => &[82],
+        (21, 0) => &[91],
+        (21, 1 | 2) => &[93],
+        (22, 0) => &[94],
+        (25, 0) => &[83],
+        (28, 0) => &[86],
+        (30, 0) => &[39],
+        (30, 1) => &[33],
+        (30, 2) => &[38],
+        (30, 3) => &[36],
+        (30, 4) => &[35],
+        (30, 5) => &[24],
+        (30, 6) => &[26],
+        (30, 7) => &[42],
+        (30, 8) => &[37],
+        (30, 9) => &[29],
+        (30, 10) => &[22],
+        (30, 11) => &[28],
+        (30, 12) => &[40],
+        (30, 13) => &[23],
+        (30, 14) => &[34],
+        (30, 15) => &[25],
+        (30, 16) => &[41],
+        (30, 17) => &[30],
+        (30, 18) => &[31],
+        (30, 19) => &[27],
+        (30, 20) => &[32],
+        (31, 0) => &[53],
+        (31, 1) => &[48],
+        (31, 2) => &[60],
+        (31, 3) => &[50],
+        (31, 4) => &[59],
+        (31, 5) => &[52],
+        (31, 6) => &[44],
+        (31, 7) => &[56],
+        (31, 9) => &[61],
+        (31, 10) => &[47],
+        (31, 11) => &[57],
+        (31, 12) => &[45],
+        (31, 15) => &[46],
+        (31, 17) => &[51],
+        (31, 18) => &[54],
+        (31, 19) => &[55],
+        (31, 20) => &[43],
+        (31, 21) => &[49],
+        (31, 22) => &[58],
+        (32, 0) => &[65],
+        (32, 1) => &[64],
+        (32, 2) => &[67],
+        (32, 4) => &[66],
+        (32, 5) => &[62],
+        (32, 7) => &[63],
+        (32, 8) => &[68],
+        (32, 11) => &[69],
+        (34, 10) => &[72],
+        (34, 11) => &[73],
+        (34, 12) => &[74],
+        (34, 13) => &[70],
+        (34, 14) => &[71],
+        (34, 15) => &[75],
+        (35, 0) => &[98],
+        (39, 20) => &[90],
+        (40, 0) => &[104],
+        (40, 1) => &[109],
+        (40, 2) => &[102],
+        (41, 0) => &[100],
+        (41, 1) => &[101],
+        (41, 2) => &[105],
+        (42, 0) => &[107],
+        (42, 2) => &[108],
+        (42, 3) => &[110],
+        (43, 0) => &[106],
+        (43, 1) => &[103],
+        (45, 0) => &[113],
+        (45, 1) => &[111],
+        (45, 2) => &[112],
+        (60, _) => &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+        (61, _) => &[12, 13, 14, 15, 16, 17, 18, 19, 20, 21],
+        _ => &[],
+    }
 }
 
 fn select_initial(
@@ -1381,7 +1737,7 @@ pub(crate) fn selection_tiers(zones: &[u16]) -> [Vec<Entry>; 3] {
     } else {
         catalog::entries_in_zones(&area_zones)
     };
-    [exact, broader, catalog::entries_all()]
+    [exact, broader, Vec::new()]
 }
 
 fn same_area_zones(zones: &[u16]) -> Vec<u16> {
@@ -1393,6 +1749,13 @@ fn same_area_zones(zones: &[u16]) -> Vec<u16> {
         .collect();
     if areas.is_empty() {
         return Vec::new();
+    }
+    if areas.len() == 1
+        && areas
+            .iter()
+            .any(|area| matches!(*area, "Legacy dungeons" | "Realm of Shadow dungeons"))
+    {
+        return unique_zones(zones);
     }
     all_zones
         .iter()
@@ -1920,7 +2283,7 @@ fn take_squad_candidate(
 ) -> Option<Entry> {
     let unused_all: Vec<&Entry> = candidates
         .iter()
-        .filter(|entry| !used_ids.contains(&entry.id))
+        .filter(|entry| !used_ids.contains(&entry.id) && is_non_boss_reinforcement(entry))
         .collect();
     let unused = prefer_missing_classes(unused_all, present_classes);
     if unused.is_empty() {
@@ -1977,18 +2340,22 @@ pub(crate) fn pick_elites(
 ) -> Vec<Slot> {
     let mut pool: Vec<Entry> = candidates
         .iter()
-        .filter(|entry| entry.npc_type != 1 && !is_strong_cameo_boss(entry))
+        .filter(|entry| entry.npc_type != 1 && is_non_boss_reinforcement(entry))
         .filter(|entry| entry.team == 7 || entry.threat >= 2 || entry.hp >= 1_200)
         .cloned()
         .collect();
     if pool.len() < count {
         pool = candidates
             .iter()
-            .filter(|entry| entry.npc_type != 1 && !is_strong_cameo_boss(entry))
+            .filter(|entry| entry.npc_type != 1 && is_non_boss_reinforcement(entry))
             .cloned()
             .collect();
     }
     pick_unique_random(&pool, count, seed, UnitRole::Elite, present_classes)
+}
+
+fn is_non_boss_reinforcement(entry: &Entry) -> bool {
+    !entry.boss && entry.team != 7 && !is_strong_cameo_boss(entry)
 }
 
 fn pick_miniboss(
@@ -3160,6 +3527,23 @@ mod tests {
     }
 
     #[test]
+    fn squad_and_elite_roles_never_promote_boss_rows() {
+        let entries = vec![
+            entry(10, 100, "Godrick Soldier", 6, 0, 300, false, 1),
+            entry(20, 200, "Godskin Noble (Unscaled)", 6, 0, 9_000, true, 4),
+        ];
+        let squad = pick_squad(&entries, 1, &SQUAD_PLANS[0], 7, &HashSet::new());
+        assert_eq!(squad.len(), 1);
+        assert_eq!(squad[0].entry.id, 10);
+        assert!(!squad[0].entry.boss);
+
+        let elites = pick_elites(&entries, 1, 7, &HashSet::new());
+        assert_eq!(elites.len(), 1);
+        assert_eq!(elites[0].entry.id, 10);
+        assert!(!elites[0].entry.boss);
+    }
+
+    #[test]
     fn tactical_name_roles_are_classified() {
         assert_eq!(
             name_role(&entry(1, 1, "Greatshield Soldier", 6, 0, 300, false, 1)),
@@ -3495,26 +3879,125 @@ mod tests {
     }
 
     #[test]
+    fn locked_ordinary_enemy_does_not_become_a_boss_candidate() {
+        // Lake of Rot custom row from the false-positive report: ordinary
+        // high-HP enemy, no boss marker and no active native boss encounter.
+        assert!(!boss_candidate_eligible(
+            None, 44000001, false, 27_054, 3_000
+        ));
+    }
+
+    #[test]
     fn scripted_low_hp_boss_does_not_require_lock_or_high_hp() {
+        assert!(boss_candidate_eligible(None, 41200032, true, 534, 3_000));
         assert!(boss_candidate_eligible(
-            None, 41200032, false, true, 534, 3_000
+            Some(99999999),
+            99999999,
+            false,
+            500,
+            3_000
         ));
-        assert!(boss_candidate_eligible(
-            None, 99999999, true, false, 500, 3_000
-        ));
-        assert!(boss_candidate_eligible(
-            None, 99999998, false, true, 3_000, 3_000
-        ));
+        assert!(boss_candidate_eligible(None, 99999998, true, 3_000, 3_000));
         assert!(!boss_candidate_eligible(
-            None, 99999997, false, false, 20_000, 3_000
+            None, 99999997, false, 20_000, 3_000
         ));
-        assert!(!boss_candidate_eligible(
-            None, 99999996, false, true, 2_999, 3_000
-        ));
+        assert!(!boss_candidate_eligible(None, 99999996, true, 2_999, 3_000));
 
         let fallback = game_boss_flag_fallback();
         assert_eq!(fallback.npc_id, 0);
         assert_eq!(fallback.hp, 0);
         assert_eq!(fallback.source, "game_boss_flag");
+    }
+
+    fn fallback_evidence() -> FallbackEngagement {
+        FallbackEngagement {
+            horizontal_distance: 20.0,
+            vertical_distance: 2.0,
+            current_hp: 1_000,
+            max_hp: 1_000,
+            locked_on: false,
+            hostile_ai_targeting_player: false,
+            player_in_combat: false,
+            max_horizontal_distance: 100.0,
+        }
+    }
+
+    #[test]
+    fn fallback_requires_bounded_space_and_real_engagement() {
+        let untouched = fallback_evidence();
+        assert!(!fallback_engaged(untouched));
+
+        let mut damaged = fallback_evidence();
+        damaged.current_hp = 999;
+        assert!(fallback_engaged(damaged));
+
+        let mut locked = fallback_evidence();
+        locked.locked_on = true;
+        assert!(fallback_engaged(locked));
+
+        let mut ai_combat = fallback_evidence();
+        ai_combat.hostile_ai_targeting_player = true;
+        assert!(!fallback_engaged(ai_combat));
+        ai_combat.player_in_combat = true;
+        assert!(fallback_engaged(ai_combat));
+
+        let mut too_far = fallback_evidence();
+        too_far.current_hp = 500;
+        too_far.horizontal_distance = 45.1;
+        assert!(!fallback_engaged(too_far));
+
+        let mut wrong_height = fallback_evidence();
+        wrong_height.current_hp = 500;
+        wrong_height.vertical_distance = 12.1;
+        assert!(!fallback_engaged(wrong_height));
+
+        let mut configured_range = fallback_evidence();
+        configured_range.current_hp = 500;
+        configured_range.max_horizontal_distance = 30.0;
+        configured_range.horizontal_distance = 31.0;
+        assert!(!fallback_engaged(configured_range));
+    }
+
+    #[test]
+    fn fallback_clears_on_distance_height_or_quiet_timeout() {
+        assert!(!fallback_should_clear(60.0, 18.0, true, None));
+        assert!(!fallback_should_clear(
+            20.0,
+            2.0,
+            true,
+            Some(Duration::from_secs(60))
+        ));
+        assert!(fallback_should_clear(60.1, 0.0, true, None));
+        assert!(fallback_should_clear(0.0, 18.1, true, None));
+        assert!(!fallback_should_clear(
+            20.0,
+            2.0,
+            false,
+            Some(Duration::from_secs(14))
+        ));
+        assert!(fallback_should_clear(
+            20.0,
+            2.0,
+            false,
+            Some(FALLBACK_DISENGAGE_TIMEOUT)
+        ));
+    }
+
+    #[test]
+    fn map_block_and_local_enemies_avoid_global_zone_pool() {
+        let broad = (0u16..111).collect::<Vec<_>>();
+        let ainsel = map_block_zones(BlockId::from_parts(12, 1, 0, 0));
+        assert_eq!(ainsel, &[77]);
+        assert_eq!(resolve_boss_zones(&broad, &[], ainsel), vec![77]);
+
+        let leyndell = map_block_zones(BlockId::from_parts(11, 0, 0, 0));
+        assert_eq!(leyndell, &[85]);
+        assert_eq!(resolve_boss_zones(&broad, &[], leyndell), vec![85]);
+        assert_eq!(resolve_boss_zones(&broad, &[92, 92], ainsel), vec![92]);
+        assert_eq!(
+            resolve_boss_zones(&[96], &[], ainsel),
+            vec![96],
+            "a narrow boss placement should remain authoritative"
+        );
     }
 }

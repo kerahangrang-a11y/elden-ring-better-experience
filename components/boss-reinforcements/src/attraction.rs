@@ -6,9 +6,9 @@ use std::{
 };
 
 use eldenring::cs::{
-    ChrIns, ChrInsExt, EnemyIns, EquipInventoryDataListEntry, EquipParamGoods, GaitemCategory,
-    GaitemHandle, GameDataMan, ItemCategory, ItemId, LastAddItemResult, SoloParamRepository,
-    SummonBuddyManager, WorldChrMan,
+    BlockId, ChrIns, ChrInsExt, EnemyIns, EquipInventoryDataListEntry, EquipParamGoods,
+    GaitemCategory, GaitemHandle, GameDataMan, ItemCategory, ItemId, LastAddItemResult,
+    SoloParamRepository, SummonBuddyManager, WorldChrMan,
 };
 use fromsoftware_shared::{FromStatic, MaybeEmpty, Superclass};
 use npc_spawner::{
@@ -19,12 +19,14 @@ use npc_spawner::{
 };
 
 use crate::{
+    activation,
     config::ReinfConfig,
     log,
     reinforcements::{
         CameoBodySize, CameoRank, Slot, SpawnPlacement, SquadPosture, cameo_power, cameo_profile,
-        cameo_quotes, cameo_space_available, filtered_candidates, pick_elites, pick_squad,
-        pick_strong_cameo, selection_tiers, spawn_placements_for_slots, world_combat_classes,
+        cameo_quotes, cameo_space_available, filtered_candidates, local_zone_fallback, pick_elites,
+        pick_squad, pick_strong_cameo, selection_tiers, spawn_placements_for_slots,
+        world_combat_classes,
     },
     ui_prompt,
 };
@@ -36,13 +38,14 @@ const REGION_MAX_LEVEL: f32 = 12.0;
 const RECENT_SPAWN_HISTORY: usize = 24;
 const CAMEO_REWARD_TEXT_SLOT: usize = 2;
 const CAMEO_INTEL_TEXT_SLOT: usize = 3;
+const CAMEO_REWARD_REAPPLY_INTERVAL: Duration = Duration::from_millis(750);
+const CAMEO_REWARD_REFRESH_MARGIN_SECONDS: f32 = 1.5;
 
 #[derive(Clone, Copy)]
 struct CameoBlessing {
     key: &'static str,
     name: &'static str,
     effect: &'static str,
-    anchor_effect: i32,
     effects: &'static [i32],
 }
 
@@ -51,28 +54,24 @@ const CAMEO_BLESSINGS: [CameoBlessing; 4] = [
         key: "warrior",
         name: "战王赐福",
         effect: "强韧、精力与近身压制得到强化",
-        anchor_effect: 1861,
         effects: &[1859, 1861],
     },
     CameoBlessing {
         key: "bulwark",
         name: "坚壁赐福",
         effect: "减伤与持续生命恢复得到强化",
-        anchor_effect: 1640,
         effects: &[1640, 1641],
     },
     CameoBlessing {
         key: "golden",
         name: "黄金赐福",
         effect: "攻防与生存获得大卢恩式的均衡提升",
-        anchor_effect: 620,
-        effects: &[620, 621, 622, 623, 624, 625, 626, 627, 628],
+        effects: &[620, 1861],
     },
     CameoBlessing {
         key: "swift",
         name: "迅影赐福",
         effect: "精力恢复加快，并获得灵巧的回避保护",
-        anchor_effect: 1540,
         effects: &[5601, 1540],
     },
 ];
@@ -817,6 +816,7 @@ impl AttractionEvent {
 pub(crate) struct Controller {
     config: Option<AttractionConfig>,
     config_logged: bool,
+    activation_gate: activation::Gate,
     next_config_check: Option<Instant>,
     next_roll_at: Option<Instant>,
     event: Option<AttractionEvent>,
@@ -841,6 +841,7 @@ impl Default for Controller {
         Self {
             config: None,
             config_logged: false,
+            activation_gate: activation::Gate::Legacy,
             next_config_check: None,
             next_roll_at: None,
             event: None,
@@ -886,13 +887,34 @@ impl Controller {
         world: &mut WorldChrMan,
         arena: &mut Arena,
         player: &PlayerView,
+        block_id: BlockId,
         player_dead: bool,
     ) {
         let now = Instant::now();
         if self.next_config_check.is_none_or(|next| now >= next) {
             self.next_config_check = Some(now + Duration::from_secs(1));
-            self.config =
-                log::dir().and_then(|dir| AttractionConfig::load(&dir.join(ATTRACTION_INI_NAME)));
+            let snapshot = log::dir()
+                .map(activation::load)
+                .unwrap_or(activation::SnapshotState::Missing);
+            let gate = snapshot.gate(activation::ATTRACTION_ACTIVATION_ID);
+            if self.activation_gate != gate {
+                self.activation_gate = gate;
+                let detail = match &snapshot {
+                    activation::SnapshotState::Invalid(error) => {
+                        format!("; invalid snapshot: {error}")
+                    }
+                    _ => String::new(),
+                };
+                log::line(
+                    true,
+                    format_args!("spirit ash attraction activation gate: {gate:?}{detail}"),
+                );
+            }
+            self.config = if gate == activation::Gate::Inactive {
+                None
+            } else {
+                log::dir().and_then(|dir| AttractionConfig::load(&dir.join(ATTRACTION_INI_NAME)))
+            };
             if self.config.is_some() != self.config_logged {
                 self.config_logged = self.config.is_some();
                 log::line(
@@ -1187,6 +1209,7 @@ impl Controller {
         let mut slots = select_event_units(
             world,
             player.pos,
+            block_id,
             desired_weight,
             seed.rotate_left(13) ^ 0xA5A5_5A5A_9E37_79B9,
             threat.pursuit.then_some(threat.target_region_level),
@@ -1263,6 +1286,7 @@ impl Controller {
                     !in_combat,
                     config.fallback_modal_text_id,
                     config.fallback_notification_text_id,
+                    config.log_enabled,
                 )
             } else {
                 (false, "disabled", "disabled")
@@ -1597,7 +1621,7 @@ impl Controller {
             return;
         }
         if let Some(previous) = self.cameo_reward_index {
-            remove_cameo_blessing_from_living_ashes(world, &CAMEO_BLESSINGS[previous]);
+            remove_cameo_blessing_from_owned_ashes(world, &CAMEO_BLESSINGS[previous]);
         }
         let mut rng = Lcg(runtime_nonce() | 1);
         let index = choose_blessing_index(&mut rng, self.last_blessing_index);
@@ -1607,7 +1631,7 @@ impl Controller {
         self.cameo_reward_until = Some(now + duration);
         self.cameo_reward_last_apply = Some(now);
         self.last_blessing_index = Some(index);
-        let targets = apply_cameo_blessing_to_living_ashes(world, blessing);
+        let application = apply_cameo_blessing_to_living_ashes(world, blessing);
         let line = config
             .cameo_reward_message
             .replace("{blessing}", blessing.name)
@@ -1624,13 +1648,15 @@ impl Controller {
         log::line(
             config.log_enabled,
             format_args!(
-                "cameo defeat reward granted: defeated={} blessing={} key={} duration={}s ash_targets={} anchor_sp_effect={} spouse_effects={:?} toast_shown={} line=\"{}\"",
+                "cameo defeat reward granted: defeated={} blessing={} key={} duration={}s ash_targets={} effects_added={} effects_refreshed={} effects_active={} sp_effects={:?} toast_shown={} line=\"{}\"",
                 defeated,
                 blessing.name,
                 blessing.key,
                 config.cameo_reward_duration_seconds,
-                targets,
-                blessing.anchor_effect,
+                application.targets,
+                application.added,
+                application.refreshed,
+                application.active,
                 blessing.effects,
                 shown.is_some(),
                 line
@@ -1730,7 +1756,7 @@ impl Controller {
         }
         if self
             .cameo_reward_last_apply
-            .is_some_and(|last| now.saturating_duration_since(last) < Duration::from_secs(1))
+            .is_some_and(|last| now.saturating_duration_since(last) < CAMEO_REWARD_REAPPLY_INTERVAL)
         {
             return;
         }
@@ -1743,7 +1769,7 @@ impl Controller {
             let blessing = &CAMEO_BLESSINGS[index];
             (
                 Some(blessing),
-                remove_cameo_blessing_from_living_ashes(world, blessing),
+                remove_cameo_blessing_from_owned_ashes(world, blessing),
             )
         });
         self.cameo_reward_index = None;
@@ -1835,6 +1861,28 @@ fn active_summon_state(active_effect: u32, disappear_requested: bool) -> bool {
     !disappear_requested && (1..=i32::MAX as u32).contains(&active_effect)
 }
 
+fn owned_ash_chr_ptrs(world: &WorldChrMan) -> Vec<usize> {
+    let address = unsafe {
+        std::ptr::addr_of!(world.summon_buddy_manager)
+            .cast::<usize>()
+            .read()
+    };
+    if address == 0 {
+        return Vec::new();
+    }
+    let manager = unsafe { &*(address as *const SummonBuddyManager) };
+    let mut out = Vec::new();
+    for owner_groups in manager.groups.iter() {
+        for member in owner_groups.second.iter() {
+            if member.is_remote {
+                continue;
+            }
+            out.push(member.chr_ins.as_ptr() as usize);
+        }
+    }
+    out
+}
+
 fn living_ash_chr_ptrs(world: &WorldChrMan) -> Vec<usize> {
     let address = unsafe {
         std::ptr::addr_of!(world.summon_buddy_manager)
@@ -1860,37 +1908,79 @@ fn living_ash_chr_ptrs(world: &WorldChrMan) -> Vec<usize> {
     out
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum BlessingEffectAction {
+    Add,
+    Refresh,
+    Keep,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct BlessingApplication {
+    targets: usize,
+    added: usize,
+    refreshed: usize,
+    active: usize,
+}
+
+fn blessing_effect_action(existing: Option<(f32, f32)>) -> BlessingEffectAction {
+    match existing {
+        None => BlessingEffectAction::Add,
+        Some((duration, remaining))
+            if duration > 0.0 && remaining <= CAMEO_REWARD_REFRESH_MARGIN_SECONDS =>
+        {
+            BlessingEffectAction::Refresh
+        }
+        Some(_) => BlessingEffectAction::Keep,
+    }
+}
+
 fn apply_cameo_blessing_to_living_ashes(
     world: &mut WorldChrMan,
     blessing: &CameoBlessing,
-) -> usize {
-    let mut applied = 0;
+) -> BlessingApplication {
+    let mut total = BlessingApplication::default();
     for ptr in living_ash_chr_ptrs(world) {
         let Some(chr) = (unsafe { (ptr as *mut ChrIns).as_mut() }) else {
             continue;
         };
-        if chr
-            .special_effect
-            .as_ref()
-            .entries()
-            .any(|entry| entry.param_id == blessing.anchor_effect)
-        {
-            continue;
-        }
+        let mut changed = false;
         for id in blessing.effects {
-            chr.apply_speffect(*id, true);
+            let existing = chr
+                .special_effect
+                .as_ref()
+                .entries()
+                .find(|entry| entry.param_id == *id)
+                .map(|entry| (entry.duration, entry.removal_timer));
+            match blessing_effect_action(existing) {
+                BlessingEffectAction::Add => {
+                    chr.apply_speffect(*id, true);
+                    total.added += 1;
+                    changed = true;
+                }
+                BlessingEffectAction::Refresh => {
+                    chr.apply_speffect(*id, true);
+                    total.refreshed += 1;
+                    changed = true;
+                }
+                BlessingEffectAction::Keep => {
+                    total.active += 1;
+                }
+            }
         }
-        applied += 1;
+        if changed {
+            total.targets += 1;
+        }
     }
-    applied
+    total
 }
 
-fn remove_cameo_blessing_from_living_ashes(
+fn remove_cameo_blessing_from_owned_ashes(
     world: &mut WorldChrMan,
     blessing: &CameoBlessing,
 ) -> usize {
     let mut removed = 0;
-    for ptr in living_ash_chr_ptrs(world) {
+    for ptr in owned_ash_chr_ptrs(world) {
         let Some(chr) = (unsafe { (ptr as *mut ChrIns).as_mut() }) else {
             continue;
         };
@@ -2288,35 +2378,6 @@ fn runtime_seed(player_pos: [f32; 3], region_level: u8) -> u64 {
         ^ u64::from(region_level).wrapping_mul(0x9E37_79B9_7F4A_7C15)
 }
 
-fn nearby_known_enemy_zones(world: &WorldChrMan, player_pos: [f32; 3]) -> Vec<u16> {
-    let mut best: Option<(f32, Vec<u16>)> = None;
-    for block in world.world_block_chr.iter() {
-        if block.chr_set.capacity == 0 {
-            continue;
-        }
-        for chr in block.chr_set.characters() {
-            if chr.as_subclass::<EnemyIns>().is_none() || chr.modules.data.hp <= 0 {
-                continue;
-            }
-            let pos = chr.modules.physics.position;
-            let distance = distance_3d([pos.0, pos.1, pos.2], player_pos);
-            if best
-                .as_ref()
-                .is_some_and(|(best_distance, _)| distance >= *best_distance)
-            {
-                continue;
-            }
-            let Some(entry) = catalog::entry_of(chr.npc_param_id.max(0) as u32) else {
-                continue;
-            };
-            if !entry.zones.is_empty() {
-                best = Some((distance, entry.zones.to_vec()));
-            }
-        }
-    }
-    best.map(|(_, zones)| zones).unwrap_or_default()
-}
-
 fn is_attraction_enemy(entry: &Entry) -> bool {
     !entry.boss
         && entry.team != 7
@@ -2332,12 +2393,13 @@ fn is_attraction_enemy(entry: &Entry) -> bool {
 fn select_event_units(
     world: &WorldChrMan,
     player_pos: [f32; 3],
+    block_id: BlockId,
     weight_budget: u32,
     seed: u64,
     pursuit_region_level: Option<u8>,
     recent_ids: &[u32],
 ) -> Vec<Slot> {
-    let zones = nearby_known_enemy_zones(world, player_pos);
+    let zones = local_zone_fallback(world, player_pos, block_id);
     let mut tiers = Vec::new();
     if let Some(level) = pursuit_region_level {
         let mut pursuit_pool = entries_for_region_level(level);
@@ -3239,17 +3301,24 @@ mod tests {
 
     #[test]
     fn blessing_pool_is_distinct_and_never_repeats_back_to_back() {
-        let mut effects = HashSet::new();
+        let mut effect_sets = HashSet::new();
         let mut keys = HashSet::new();
         for blessing in CAMEO_BLESSINGS {
             assert!(keys.insert(blessing.key));
             assert!(!blessing.effects.is_empty());
-            assert!(blessing.effects.contains(&blessing.anchor_effect));
+            assert!(blessing.effects.len() <= 2);
+            let mut own_effects = HashSet::new();
             for id in blessing.effects {
-                effects.insert(*id);
+                assert!(own_effects.insert(*id), "duplicate SpEffect {id}");
             }
+            assert!(
+                effect_sets.insert(blessing.effects),
+                "duplicate blessing effect set for {}",
+                blessing.key
+            );
         }
         assert_eq!(CAMEO_BLESSINGS.len(), 4);
+        assert_eq!(CAMEO_BLESSINGS[2].effects, &[620, 1861]);
         let mut rng = Lcg(0x1234_5678_9ABC_DEF0);
         let mut previous = 0usize;
         for _ in 0..32 {
@@ -3258,6 +3327,27 @@ mod tests {
             assert!(next < CAMEO_BLESSINGS.len());
             previous = next;
         }
+    }
+
+    #[test]
+    fn blessing_effect_maintenance_replaces_anchor_only_checks() {
+        assert_eq!(blessing_effect_action(None), BlessingEffectAction::Add);
+        assert_eq!(
+            blessing_effect_action(Some((-1.0, -1.0))),
+            BlessingEffectAction::Keep
+        );
+        assert_eq!(
+            blessing_effect_action(Some((60.0, 20.0))),
+            BlessingEffectAction::Keep
+        );
+        assert_eq!(
+            blessing_effect_action(Some((2.5, 1.5))),
+            BlessingEffectAction::Refresh
+        );
+        assert_eq!(
+            blessing_effect_action(Some((2.5, 0.2))),
+            BlessingEffectAction::Refresh
+        );
     }
 
     #[test]

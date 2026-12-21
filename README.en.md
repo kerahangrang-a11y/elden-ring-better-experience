@@ -4,7 +4,7 @@
 
 The **Better Experience** series contains gameplay and quality-of-life extensions for the ELDEN RING **Convergence** overhaul. The tested baseline is **ELDEN RING 1.17.2 (2.7.2.0) + Convergence 3.x + me3 0.13.0**. Some features target local/friends-only **Seamless Co-op 2.0.3** sessions.
 
-This repository contains original source code, build scripts, configuration templates, documentation, and reviewed historical release assets. It does **not** publish a custom mod manager and does not include the game, original game data, saves, logs, or unlicensed third-party code. Users only need a legitimate copy of the game, their Convergence/me3 setup, and standard me3 loading.
+This repository contains original source code, build scripts, configuration templates, protocol v2 release metadata, documentation, the optional manager source, and reviewed historical release assets. It does **not** include the game, original game data, saves, runtime logs, machine-specific configuration, or unlicensed third-party code. Native DLLs can still be loaded by a standard me3 profile without the manager.
 
 ## AI Disclosure
 
@@ -19,7 +19,7 @@ Requirements, constraints, tests, and acceptance criteria were provided by the p
 
 ## Public Components
 
-The current release includes the MIT/Apache-compatible native components and original configuration/source modules documented in the Chinese README. The following components are intentionally withheld from this public repository:
+The current `v1.02.0` release includes Boss Reinforcements `1.2.17`, Boss Priority Plans `1.0.1`, Spirit Ash Attraction `1.0.13`, Spirit Ash Contract `1.0.10`, and the optional manager source under `manager/`. The following components are intentionally withheld from this public repository:
 
 - `better-exp-persistent-buffs` and `better-exp-infinite-weapon-buffs`: derived from `imCioco/EldenRing-Modding`, which currently provides no LICENSE file; no source or binaries are redistributed without permission or an independent rewrite.
 - `better-exp-cameo-intel`: withheld until a clean, game-data-free tool and patch workflow is ready.
@@ -28,13 +28,13 @@ The current release includes the MIT/Apache-compatible native components and ori
 
 See [docs/not-published.md](docs/not-published.md) for details.
 
-## Installation With Plain me3
+## Installation With the Optional Manager or Plain me3
 
-No custom mod manager is required.
+The manager is optional. Protocol v2 packages expose independent activation, dependency checks, and schema-backed configuration through `manager/`, while plain me3 users can still load the native DLLs directly.
 
-1. Download `BetterExperience-Bundle-v0.98.0.zip` and extract it to `Game\BetterExperience`.
-2. Keep your existing Convergence or Convergence + Seamless `.me3` profile.
-3. Run `start-better-experience.cmd`. It invokes `me3.exe launch --profile ... --native ...` and overlays only the Better Experience native DLLs on top of your base profile.
+1. Download the three protocol v2 packages, Spirit Ash Contract `1.0.10`, `package-index.json`, and `SHA256SUMS.txt` from the `v1.02.0` Release.
+2. For manager-based installation, start `启动管理器.cmd` inside `manager/` and follow [manager/README.md](manager/README.md).
+3. For plain me3, extract the required `mod/dll` files into one Better Experience directory and load the DLLs with `me3 --native`. Without a manager-generated `activation.json`, the runtime keeps legacy-compatible activation behavior.
 4. If your `me3.exe` or base profile lives elsewhere:
 
 ```cmd
@@ -54,7 +54,7 @@ me3.exe launch --profile "<base-profile.me3>" ^
 
 ## Historical Releases
 
-The `v0.98.0-history` pre-release preserves safe historical DLL/INI milestones for Spirit Ash Contract, Boss Reinforcements, Spirit Ash Attraction, Boss Priority Plans, and Enemy Health Balance. These are binary snapshots, not a complete source history; prefer the latest release. See [docs/historical-releases.md](docs/historical-releases.md).
+`v1.02.0` is the latest public release. `v0.98.0` and the `v0.98.0-history` pre-release preserve safe historical DLL/INI milestones for Spirit Ash Contract, Boss Reinforcements, Spirit Ash Attraction, Boss Priority Plans, and Enemy Health Balance. These are binary snapshots, not a complete source history. See [docs/historical-releases.md](docs/historical-releases.md).
 
 ## Licenses and Credits
 

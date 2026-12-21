@@ -16,27 +16,41 @@ use eldenring::{
 };
 use fromsoftware_shared::FromStatic;
 
+use crate::log;
+
 static ACTIVE_SLOTS: AtomicU64 = AtomicU64::new(0);
 static NOTIFICATION_IDS: [AtomicI32; 64] = [const { AtomicI32::new(0) }; 64];
 const OPEN_GENERIC_DIALOG: i32 = 17;
+const FORCE_CLOSE_GENERIC_DIALOG: i32 = 18;
+const CHECK_GENERIC_DIALOG_OPEN: i32 = 58;
 const PLAYER_TALK_ID: i32 = 1000;
+const MODAL_VISIBILITY_GRACE: Duration = Duration::from_millis(450);
+const MODAL_MAX_LIFETIME: Duration = Duration::from_secs(2);
 
 struct ModalState {
     slot: usize,
     opened_at: Instant,
     seen_open: bool,
+    visibility_logged: bool,
     custom_text: bool,
+    line: Box<str>,
+    fallback_notification_text_id: i32,
+    log_enabled: bool,
 }
 
-impl Default for ModalState {
-    fn default() -> Self {
-        Self {
-            slot: 0,
-            opened_at: Instant::now(),
-            seen_open: false,
-            custom_text: false,
-        }
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PromptRoute {
+    Modal,
+    Notification,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ModalDecision {
+    Wait,
+    MarkOpen,
+    Closed,
+    Fallback,
+    Expired,
 }
 
 struct TalkOpener(Option<Box<TalkScript>>);
@@ -60,6 +74,25 @@ fn activate_text_slot(slot: usize, line: &str) -> Option<i32> {
 }
 
 pub(crate) fn show(slot: usize, line: &str, fallback_text_id: i32) -> Option<&'static str> {
+    show_internal(slot, line, fallback_text_id, false)
+}
+
+fn show_internal(
+    slot: usize,
+    line: &str,
+    fallback_text_id: i32,
+    log_enabled: bool,
+) -> Option<&'static str> {
+    // The system-announcement queue is driven by the game's own HUD state
+    // machine. Prefer it over the raw blinking-message fields, whose writes can
+    // be consumed without leaving a visible message.
+    if enqueue_system_announcement(line) {
+        log::line(
+            log_enabled,
+            format_args!("prompt notification: slot={slot} channel=system_announcement"),
+        );
+        return Some("system_announcement");
+    }
     if let Some(text_id) = activate_text_slot(slot, line) {
         let Ok(fe_man) = (unsafe { CSFeManImp::instance_mut() }) else {
             clear_text_slot(slot);
@@ -68,10 +101,13 @@ pub(crate) fn show(slot: usize, line: &str, fallback_text_id: i32) -> Option<&'s
         NOTIFICATION_IDS[slot].store(text_id, Ordering::Release);
         fe_man.blinking_message_id = text_id;
         fe_man.blinking_message_priority = 10;
-        return Some("custom");
-    }
-    if enqueue_system_announcement(line) {
-        return Some("direct_custom");
+        log::line(
+            log_enabled,
+            format_args!(
+                "prompt notification: slot={slot} channel=custom_blinking text_id={text_id}"
+            ),
+        );
+        return Some("custom_blinking");
     }
     if fallback_text_id <= 0 || slot >= 64 {
         return None;
@@ -82,7 +118,13 @@ pub(crate) fn show(slot: usize, line: &str, fallback_text_id: i32) -> Option<&'s
     NOTIFICATION_IDS[slot].store(fallback_text_id, Ordering::Release);
     fe_man.blinking_message_id = fallback_text_id;
     fe_man.blinking_message_priority = 10;
-    Some("vanilla_fallback")
+    log::line(
+        log_enabled,
+        format_args!(
+            "prompt notification: slot={slot} channel=vanilla_blinking text_id={fallback_text_id}"
+        ),
+    );
+    Some("vanilla_blinking")
 }
 
 fn enqueue_system_announcement(line: &str) -> bool {
@@ -108,11 +150,17 @@ fn enqueue_system_announcement(line: &str) -> bool {
     true
 }
 
-pub(crate) fn show_modal(slot: usize, line: &str, fallback_text_id: i32) -> Option<&'static str> {
+fn show_modal(
+    slot: usize,
+    line: &str,
+    fallback_text_id: i32,
+    fallback_notification_text_id: i32,
+    log_enabled: bool,
+) -> Option<&'static str> {
     if MODAL.lock().unwrap_or_else(|e| e.into_inner()).is_some() {
         return None;
     }
-    let (text_id, custom_text, mut source) = match activate_text_slot(slot, line) {
+    let (text_id, custom_text, source) = match activate_text_slot(slot, line) {
         Some(text_id) => (text_id, true, "custom"),
         None if fallback_text_id > 0 => (fallback_text_id, false, "vanilla_fallback"),
         None => return None,
@@ -123,16 +171,50 @@ pub(crate) fn show_modal(slot: usize, line: &str, fallback_text_id: i32) -> Opti
         }
         return None;
     }
-    if !custom_text && enqueue_system_announcement(line) {
-        source = "vanilla_fallback_with_custom_banner";
-    }
     *MODAL.lock().unwrap_or_else(|e| e.into_inner()) = Some(ModalState {
         slot,
         opened_at: Instant::now(),
         seen_open: false,
+        visibility_logged: false,
         custom_text,
+        line: line.into(),
+        fallback_notification_text_id,
+        log_enabled,
     });
+    log::line(
+        log_enabled,
+        format_args!("prompt modal requested: slot={slot} source={source} text_id={text_id}"),
+    );
     Some(source)
+}
+
+fn prompt_route(style: &str, safe_for_modal: bool) -> PromptRoute {
+    let style = style.trim();
+    if style.eq_ignore_ascii_case("modal") {
+        PromptRoute::Modal
+    } else if style.eq_ignore_ascii_case("notification") {
+        PromptRoute::Notification
+    } else if safe_for_modal {
+        PromptRoute::Modal
+    } else {
+        PromptRoute::Notification
+    }
+}
+
+fn modal_decision(seen_open: bool, is_open: bool, elapsed: Duration) -> ModalDecision {
+    if is_open {
+        if elapsed >= MODAL_MAX_LIFETIME {
+            ModalDecision::Expired
+        } else {
+            ModalDecision::MarkOpen
+        }
+    } else if seen_open {
+        ModalDecision::Closed
+    } else if elapsed >= MODAL_VISIBILITY_GRACE {
+        ModalDecision::Fallback
+    } else {
+        ModalDecision::Wait
+    }
 }
 
 pub(crate) fn show_for(
@@ -142,28 +224,29 @@ pub(crate) fn show_for(
     safe_for_modal: bool,
     fallback_modal_text_id: i32,
     fallback_notification_text_id: i32,
+    log_enabled: bool,
 ) -> (bool, &'static str, &'static str) {
-    let modal = || show_modal(slot, line, fallback_modal_text_id);
-    let notification = || show(slot, line, fallback_notification_text_id);
-    match style.trim().to_ascii_lowercase().as_str() {
-        "modal" => match modal() {
+    let modal = || {
+        show_modal(
+            slot,
+            line,
+            fallback_modal_text_id,
+            fallback_notification_text_id,
+            log_enabled,
+        )
+    };
+    let notification = || show_internal(slot, line, fallback_notification_text_id, log_enabled);
+    match prompt_route(style, safe_for_modal) {
+        PromptRoute::Modal => match modal() {
             Some(source) => (true, "modal", source),
             None => notification().map_or((false, "notification", "none"), |source| {
                 (true, "notification", source)
             }),
         },
-        "notification" => notification().map_or((false, "notification", "none"), |source| {
-            (true, "notification", source)
-        }),
-        _ if safe_for_modal => match modal() {
-            Some(source) => (true, "modal", source),
-            None => notification().map_or((false, "notification", "none"), |source| {
+        PromptRoute::Notification => notification()
+            .map_or((false, "notification", "none"), |source| {
                 (true, "notification", source)
             }),
-        },
-        _ => notification().map_or((false, "notification", "none"), |source| {
-            (true, "notification", source)
-        }),
     }
 }
 
@@ -181,27 +264,164 @@ pub(crate) fn modal_open() -> bool {
 }
 
 pub(crate) fn poll() {
-    let closed = {
+    enum PollAction {
+        None,
+        MarkedOpen,
+        Closed {
+            slot: usize,
+            custom_text: bool,
+            lifetime: Duration,
+            log_enabled: bool,
+        },
+        Fallback {
+            slot: usize,
+            line: Box<str>,
+            custom_text: bool,
+            fallback_text_id: i32,
+            log_enabled: bool,
+            waited: Duration,
+        },
+        Expired {
+            slot: usize,
+            custom_text: bool,
+            lifetime: Duration,
+            log_enabled: bool,
+        },
+    }
+
+    let action = {
         let mut guard = MODAL.lock().unwrap_or_else(|e| e.into_inner());
         let Some(modal) = guard.as_mut() else {
             return;
         };
-        let menu_open = popup_menu_open();
-        if menu_open {
-            modal.seen_open = true;
-            None
-        } else if modal.seen_open || modal.opened_at.elapsed() >= Duration::from_secs(2) {
-            let slot = modal.slot;
-            let custom_text = modal.custom_text;
-            *guard = None;
-            Some((slot, custom_text))
-        } else {
-            None
+        let elapsed = modal.opened_at.elapsed();
+        let is_open = generic_dialog_open();
+        match modal_decision(modal.seen_open, is_open, elapsed) {
+            ModalDecision::Wait => PollAction::None,
+            ModalDecision::MarkOpen => {
+                modal.seen_open = true;
+                if !modal.visibility_logged {
+                    modal.visibility_logged = true;
+                    PollAction::MarkedOpen
+                } else {
+                    PollAction::None
+                }
+            }
+            ModalDecision::Closed => {
+                let slot = modal.slot;
+                let custom_text = modal.custom_text;
+                let lifetime = elapsed;
+                let log_enabled = modal.log_enabled;
+                *guard = None;
+                PollAction::Closed {
+                    slot,
+                    custom_text,
+                    lifetime,
+                    log_enabled,
+                }
+            }
+            ModalDecision::Fallback => {
+                let slot = modal.slot;
+                let line = modal.line.clone();
+                let custom_text = modal.custom_text;
+                let fallback_text_id = modal.fallback_notification_text_id;
+                let log_enabled = modal.log_enabled;
+                *guard = None;
+                PollAction::Fallback {
+                    slot,
+                    line,
+                    custom_text,
+                    fallback_text_id,
+                    log_enabled,
+                    waited: elapsed,
+                }
+            }
+            ModalDecision::Expired => {
+                let slot = modal.slot;
+                let custom_text = modal.custom_text;
+                let lifetime = elapsed;
+                let log_enabled = modal.log_enabled;
+                *guard = None;
+                PollAction::Expired {
+                    slot,
+                    custom_text,
+                    lifetime,
+                    log_enabled,
+                }
+            }
         }
     };
-    if let Some((slot, custom_text)) = closed {
-        if custom_text {
-            clear_text_slot(slot);
+
+    match action {
+        PollAction::None => {}
+        PollAction::MarkedOpen => {
+            let guard = MODAL.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(modal) = guard.as_ref() {
+                log::line(
+                    modal.log_enabled,
+                    format_args!(
+                        "prompt modal visible: slot={} waited_ms={}",
+                        modal.slot,
+                        modal.opened_at.elapsed().as_millis()
+                    ),
+                );
+            }
+        }
+        PollAction::Closed {
+            slot,
+            custom_text,
+            lifetime,
+            log_enabled,
+        } => {
+            log::line(
+                log_enabled,
+                format_args!(
+                    "prompt modal closed: slot={slot} lifetime_ms={}",
+                    lifetime.as_millis()
+                ),
+            );
+            if custom_text {
+                clear_text_slot(slot);
+            }
+        }
+        PollAction::Fallback {
+            slot,
+            line,
+            custom_text,
+            fallback_text_id,
+            log_enabled,
+            waited,
+        } => {
+            if custom_text {
+                clear_text_slot(slot);
+            }
+            let source =
+                show_internal(slot, &line, fallback_text_id, log_enabled).unwrap_or("none");
+            log::line(
+                log_enabled,
+                format_args!(
+                    "prompt modal fallback: slot={slot} waited_ms={} reason=not_visible channel={source}",
+                    waited.as_millis()
+                ),
+            );
+        }
+        PollAction::Expired {
+            slot,
+            custom_text,
+            lifetime,
+            log_enabled,
+        } => {
+            log::line(
+                log_enabled,
+                format_args!(
+                    "prompt modal expired: slot={slot} lifetime_ms={} action=force_close",
+                    lifetime.as_millis()
+                ),
+            );
+            if custom_text {
+                clear_text_slot(slot);
+            }
+            force_close_generic_dialog();
         }
     }
 }
@@ -232,44 +452,93 @@ fn clear_text_slot(slot: usize) {
 }
 
 fn open_generic_dialog(text_id: i32) -> bool {
+    with_talk_script(|script| {
+        script
+            .event((
+                OPEN_GENERIC_DIALOG,
+                [
+                    EzStateValue::Int32(7),
+                    EzStateValue::Int32(text_id),
+                    EzStateValue::Int32(1),
+                    EzStateValue::Int32(0),
+                    EzStateValue::Int32(1),
+                ],
+            ))
+            .is_ok()
+    })
+    .unwrap_or(false)
+}
+
+fn force_close_generic_dialog() -> bool {
+    with_talk_script(|script| script.event((FORCE_CLOSE_GENERIC_DIALOG, [])).is_ok())
+        .unwrap_or(false)
+}
+
+fn generic_dialog_open() -> bool {
+    with_talk_script(|script| {
+        script
+            .env((CHECK_GENERIC_DIALOG_OPEN, [EzStateValue::Int32(0)]))
+            .map(i32::from)
+            .is_ok_and(|open| open != 0)
+    })
+    .unwrap_or(false)
+}
+
+fn with_talk_script<T>(f: impl FnOnce(&mut TalkScript) -> T) -> Option<T> {
     let Ok(world) = (unsafe { WorldChrMan::instance() }) else {
-        return false;
+        return None;
     };
-    let Some(player) = world.main_player.as_ref() else {
-        return false;
-    };
+    let player = world.main_player.as_ref()?;
     let handle = player.chr_ins.field_ins_handle;
     let mut opener = TALK_OPENER.lock().unwrap_or_else(|e| e.into_inner());
     let script = opener
         .0
         .get_or_insert_with(|| Box::new(TalkScript::new(BlockId::none(), PLAYER_TALK_ID, handle)));
     script.npc_talk.base.field_ins_handle = handle;
-    script
-        .event((
-            OPEN_GENERIC_DIALOG,
-            [
-                EzStateValue::Int32(7),
-                EzStateValue::Int32(text_id),
-                EzStateValue::Int32(1),
-                EzStateValue::Int32(0),
-                EzStateValue::Int32(1),
-            ],
-        ))
-        .is_ok()
+    Some(f(script))
 }
 
-fn popup_menu_open() -> bool {
-    let Ok(man) = (unsafe { CSMenuManImp::instance() }) else {
-        return false;
-    };
-    let Some(popup) = man.popup_menu else {
-        return false;
-    };
-    let job = unsafe {
-        (popup.as_ptr() as *const u8)
-            .add(0xB0)
-            .cast::<usize>()
-            .read_unaligned()
-    };
-    job != 0 && job != usize::MAX
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prompt_style_selects_expected_route() {
+        assert_eq!(prompt_route("Modal", false), PromptRoute::Modal);
+        assert_eq!(
+            prompt_route("notification", true),
+            PromptRoute::Notification
+        );
+        assert_eq!(prompt_route("Auto", true), PromptRoute::Modal);
+        assert_eq!(prompt_route("Auto", false), PromptRoute::Notification);
+        assert_eq!(prompt_route("", false), PromptRoute::Notification);
+    }
+
+    #[test]
+    fn modal_waits_for_game_query_before_fallback() {
+        assert_eq!(
+            modal_decision(false, false, Duration::from_millis(200)),
+            ModalDecision::Wait
+        );
+        assert_eq!(
+            modal_decision(false, false, MODAL_VISIBILITY_GRACE),
+            ModalDecision::Fallback
+        );
+        assert_eq!(
+            modal_decision(false, true, Duration::from_millis(100)),
+            ModalDecision::MarkOpen
+        );
+    }
+
+    #[test]
+    fn modal_closes_and_expires_at_expected_points() {
+        assert_eq!(
+            modal_decision(true, false, Duration::from_millis(500)),
+            ModalDecision::Closed
+        );
+        assert_eq!(
+            modal_decision(true, true, MODAL_MAX_LIFETIME),
+            ModalDecision::Expired
+        );
+    }
 }

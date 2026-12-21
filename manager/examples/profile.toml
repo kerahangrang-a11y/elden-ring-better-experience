@@ -1,0 +1,21 @@
+schema_version = 1
+profile_id = "convergence-main"
+display_name = "法魂主配置示例"
+description = "示例：按 order 从小到大组合 mod。"
+save_profile_id = "convergence"
+game_id = "eldenring"
+
+[[mods]]
+id = "convergence-er"
+enabled = true
+order = 10
+
+[[mods]]
+id = "bolus-status-rework"
+enabled = true
+order = 20
+
+[[mods]]
+id = "example-logger"
+enabled = false
+order = 30

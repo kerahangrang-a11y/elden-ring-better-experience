@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.er-mod-manager/schemas/save-snapshot.schema.json",
+  "title": "ER Mod Manager save snapshot metadata",
+  "description": "Metadata for one complete save-folder snapshot. This file stays in the local save vault.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "snapshot_id",
+    "created_at",
+    "reason",
+    "save_profile_id",
+    "game_id",
+    "files",
+    "total_bytes",
+    "complete",
+    "app_version"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "snapshot_id": {
+      "type": "string",
+      "pattern": "^[0-9]{8}T[0-9]{6}Z-[a-z0-9-]+$"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "manual",
+        "pre-launch",
+        "post-exit",
+        "pre-restore",
+        "pre-mod-change",
+        "crash-preserved"
+      ]
+    },
+    "note": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "save_profile_id": {
+      "$ref": "#/$defs/id"
+    },
+    "profile_id": {
+      "$ref": "#/$defs/id"
+    },
+    "game_id": {
+      "const": "eldenring"
+    },
+    "game_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lock_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "source_path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "size", "sha256"],
+        "properties": {
+          "path": {
+            "$ref": "#/$defs/relative_path"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "$ref": "#/$defs/sha256"
+          }
+        }
+      }
+    },
+    "total_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "complete": {
+      "const": true
+    },
+    "app_version": {
+      "$ref": "#/$defs/semver"
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"
+    },
+    "semver": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"
+    },
+    "relative_path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

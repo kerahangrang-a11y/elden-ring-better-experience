@@ -4,7 +4,7 @@
 
 “更好的体验 / Better Experience”是一组面向《艾尔登法环》**Convergence（法魂）** 整合包的体验扩展。当前测试基线为 **ELDEN RING 1.17.2（2.7.2.0）+ Convergence 3.x + me3 0.13.0**。部分功能面向 **Seamless Co-op 2.0.3** 的本地/朋友联机环境。
 
-本仓库只包含自研源码、构建脚本、配置模板、文档和可选的历史发布资产；**不发布管理器，不包含游戏本体、原版游戏数据、存档、日志或第三方未授权代码**。用户只需要正版游戏、自己的 Convergence/me3 环境和标准 me3 安装方式。
+本仓库包含自研源码、构建脚本、配置模板、协议 v2 发布元数据、文档、管理器源码和可审计的历史发布资产；**不包含游戏本体、原版游戏数据、存档、运行日志、机器配置或第三方未授权代码**。管理器是可选工具，原生 DLL 仍可由标准 me3 profile 加载。
 
 ## AI 开发声明
 
@@ -21,10 +21,11 @@
 
 | 组件 | 当前版本 | 公开内容 |
 |---|---:|---|
-| [Spirit Ash Contract](components/spirit-ash-contract/README.md) | 1.0.9 | 原生 DLL/INI + 源码；基于 ArialSenki/Multiple Spirit Ashes（MIT/Apache） |
-| [Boss Reinforcements](components/boss-reinforcements/README.md) | 1.2.13 | 原生 DLL/INI + 源码；基于 ArialSenki/NpcSpawner（MIT/Apache） |
-| Boss Priority Plans | 1.0.0 | Boss Reinforcements 的可选配置 `BetterExperience.BossReinforcements.Plans.ini` |
-| Spirit Ash Attraction | 1.0.12 | Boss Reinforcements 的可选配置 `BetterExperience.SpiritAshAttraction.ini` |
+| [Spirit Ash Contract](components/spirit-ash-contract/README.md) | 1.0.10 | 原生 DLL/INI + 源码；基于 ArialSenki/Multiple Spirit Ashes（MIT/Apache） |
+| [Boss Reinforcements](components/boss-reinforcements/README.md) | 1.2.17 | 协议 v2 核心 DLL/INI 与源码；基于 ArialSenki/NpcSpawner（MIT/Apache） |
+| Boss Priority Plans | 1.0.1 | 协议 v2 可选模块 `BetterExperience.BossReinforcements.Plans.ini` |
+| Spirit Ash Attraction | 1.0.13 | 协议 v2 可选模块 `BetterExperience.SpiritAshAttraction.ini` |
+| [ER Mod Manager](manager/README.md) | 0.1.0 | 可选的离线 me3 管理器源码；协议 v2、独立启停、schema 配置、启动入口和备份归档管理 |
 | [Enemy Health Balance](components/enemy-health-balance/README.md) | 1.1.0 | 原生 DLL/INI + 源码；思路参考 ArialSenki/NativeTweaks（MIT） |
 | [Death Runes](components/death-runes/README.md) | 1.0.0 | HKS 模块与 hook 源码；不发布修改后的 Convergence 基础脚本 |
 | [Great Rune Lantern](components/greatrune-lantern/README.md) | 1.0.0 | 已停用的 legacy HKS 源码；不发布基础脚本 |
@@ -42,14 +43,21 @@
 
 详见 [docs/not-published.md](docs/not-published.md)。
 
-## 安装：标准 me3，无需管理器
+## 安装：1.02 协议 v2 包（管理器可选）
 
-当前 `v0.98.0` 发布包是标准 me3 文件夹 + 通用启动脚本，不依赖任何自建模组管理器。
+当前 `v1.02.0` Release 提供 Boss 增援核心、重点方案、骨灰随行吸引三个协议 v2 管理器包，以及补齐到 `1.0.10` 的 Spirit Ash Contract。管理器不是运行依赖：需要独立启停、schema 可视化配置和激活状态校验时使用 `manager/`；不使用管理器时仍可通过标准 me3 profile 加载原生 DLL。
 
-1. 下载 `BetterExperience-Bundle-v0.98.0.zip`，解压到 `Game\BetterExperience`（建议目录名）。
-2. 保持自己的 Convergence / Convergence + Seamless 基础 profile 不变。
-3. 双击 `start-better-experience.cmd`，脚本会用现有基础 profile 叠加加载 `natives\` 中的 Better Experience DLL。
-4. 如果你的 `me3.exe` 或基础 profile 不在默认位置，可传入参数：
+### 使用可选管理器
+
+1. 下载 `v1.02.0` Release 中的三个协议 v2 包、Spirit Ash Contract `1.0.10`、`package-index.json` 和 `SHA256SUMS.txt`。
+2. 在本仓库的 `manager/` 目录启动 `启动管理器.cmd`，按 `manager/README.md` 设置本机路径和管理器管理的 profile。
+3. 通过“插件”页安装增量包，再使用 schema 配置页调整参数、独立启停或查看激活状态。
+
+### 直接使用 me3
+
+1. 将所需包的 `mod/dll` 文件解压到自己的 Better Experience 目录，并保持 `BetterExperience.BossReinforcements.dll`、主 INI 与可选的 Plans/Attraction INI 在同一目录。
+2. 保持自己的 Convergence / Convergence + Seamless 基础 profile 不变，用 `me3 --native` 叠加所需的 Better Experience DLL；没有管理器生成的 `activation.json` 时，运行时保持 legacy 兼容行为。
+3. `start-better-experience.cmd` 仍可用于标准 me3 目录布局；如果你的 `me3.exe` 或基础 profile 不在默认位置，可传入参数：
 
 ```cmd
 start-better-experience.cmd "<base-profile.me3>" "<path-to-me3.exe>" [savefile]
@@ -68,7 +76,7 @@ me3.exe launch --profile "<base-profile.me3>" ^
 
 ## 历史版本
 
-`v0.98.0-history` Release 保留可安全公开的 milestones：Spirit Ash Contract、Boss Reinforcements、Spirit Ash Attraction、Boss Priority Plans、Enemy Health Balance 的历史 DLL/INI 快照。历史包是二进制快照，不代表完整源码历史；请优先使用当前版本。详见 [docs/historical-releases.md](docs/historical-releases.md)。
+`v1.02.0` 是最新公开版本。`v0.98.0` 和 `v0.98.0-history` 继续保留可安全公开的历史 DLL/INI 快照；这些包是二进制快照，不代表完整源码历史。详见 [docs/historical-releases.md](docs/historical-releases.md)。
 
 ## 上游来源、许可与第三方声明
 
@@ -87,6 +95,8 @@ me3.exe launch --profile "<base-profile.me3>" ^
 - [me3 通用安装与卸载](docs/installation-me3.md)
 - [兼容性与离线边界](docs/compatibility.md)
 - [历史版本说明](docs/historical-releases.md)
+- [管理器说明](manager/README.md)
+- [1.02 发布清单](manifest/bundle-v1.02.0.json)
 - [暂未公开组件及原因](docs/not-published.md)
 - [AI 开发声明](AI_DISCLOSURE.md)
 - [第三方声明](THIRD_PARTY_NOTICES.md)

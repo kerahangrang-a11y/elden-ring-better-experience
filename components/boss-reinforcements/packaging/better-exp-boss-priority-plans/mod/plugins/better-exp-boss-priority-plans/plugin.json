@@ -1,0 +1,33 @@
+{
+  "kind": "plugin-manifest",
+  "schema_version": 2,
+  "id": "better-exp-boss-priority-plans",
+  "name": "更坏的体验：重点首领顺序刷怪方案",
+  "version": "1.0.1",
+  "description": "为女武神、碎星及自定义重点 Boss 提供可配置的 ABC 顺序编成方案，作为独立模块受模组管理器启停控制。",
+  "activation": {
+    "kind": "module",
+    "id": "better-exp-boss-priority-plans",
+    "requires_core": "better-exp-boss-reinforcements"
+  },
+  "config_files": [
+    {
+      "id": "plans",
+      "name": "重点 Boss 方案",
+      "path": "dll/BetterExperience.BossReinforcements.Plans.ini",
+      "format": "ini-key-value",
+      "schema_path": "plugins/better-exp-boss-priority-plans/config.schema.json",
+      "required": true
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "better-exp-boss-reinforcements",
+      "min_version": "1.2.17",
+      "optional": false
+    }
+  ],
+  "capabilities": [
+    "priority.boss-plans"
+  ]
+}

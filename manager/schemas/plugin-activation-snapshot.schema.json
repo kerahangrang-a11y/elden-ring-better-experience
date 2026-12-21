@@ -1,0 +1,399 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.er-mod-manager/schemas/plugin-activation-snapshot.schema.json",
+  "title": "ER Mod Manager plugin activation snapshot v2",
+  "description": "Auditable, profile-specific view of installed packs and plugin module activation consumed by the manager and package runtimes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "schema_version",
+    "generated_at",
+    "base_profile",
+    "profile_file",
+    "profile_sha256",
+    "summary",
+    "activation_modules",
+    "plugins"
+  ],
+  "properties": {
+    "kind": {
+      "const": "plugin-activation-snapshot"
+    },
+    "schema_version": {
+      "const": 2
+    },
+    "generated_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "base_profile": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^/\\\\]+\\.me3$"
+    },
+    "profile_file": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^/\\\\]+\\.me3$"
+    },
+    "profile_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total_packs",
+        "plugin_count",
+        "legacy_count",
+        "plugin_error_count",
+        "effective_enabled_count",
+        "module_disabled_count"
+      ],
+      "properties": {
+        "total_packs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "plugin_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "legacy_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "plugin_error_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "effective_enabled_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "module_disabled_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "activation_modules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pack_id",
+          "plugin_id",
+          "activation_kind",
+          "activation_id",
+          "requested",
+          "active",
+          "requires_core",
+          "runtime_path",
+          "config_paths"
+        ],
+        "properties": {
+          "pack_id": {
+            "$ref": "#/$defs/id"
+          },
+          "plugin_id": {
+            "$ref": "#/$defs/id"
+          },
+          "activation_kind": {
+            "type": "string",
+            "enum": ["core", "module"]
+          },
+          "activation_id": {
+            "$ref": "#/$defs/id"
+          },
+          "requested": {
+            "type": "boolean"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "requires_core": {
+            "type": ["string", "null"],
+            "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"
+          },
+          "runtime_path": {
+            "type": ["string", "null"],
+            "pattern": "^(?:[A-Za-z0-9._ -]+/)*[A-Za-z0-9._ -]+$"
+          },
+          "config_paths": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/relative_path"
+            }
+          }
+        }
+      }
+    },
+    "plugins": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pack_id",
+          "name",
+          "version",
+          "status",
+          "requested_enabled",
+          "effective_enabled",
+          "plugin_id",
+          "activation_kind",
+          "activation_id",
+          "requires_core",
+          "manifest_path",
+          "manifest_sha256",
+          "runtime",
+          "config_files",
+          "dependencies",
+          "capabilities",
+          "diagnostics"
+        ],
+        "properties": {
+          "pack_id": {
+            "$ref": "#/$defs/id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "version": {
+            "$ref": "#/$defs/version"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["plugin", "legacy", "invalid"]
+          },
+          "requested_enabled": {
+            "type": "boolean"
+          },
+          "effective_enabled": {
+            "type": "boolean"
+          },
+          "plugin_id": {
+            "type": ["string", "null"],
+            "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"
+          },
+          "activation_kind": {
+            "type": "string",
+            "enum": ["core", "module", "legacy"]
+          },
+          "activation_id": {
+            "$ref": "#/$defs/id"
+          },
+          "requires_core": {
+            "type": ["string", "null"],
+            "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"
+          },
+          "manifest_path": {
+            "type": ["string", "null"],
+            "pattern": "^mod/plugins/.+/plugin\\.json$"
+          },
+          "manifest_sha256": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/sha256"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "runtime": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/runtime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "config_files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/config_file"
+            }
+          },
+          "dependencies": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/dependency"
+            }
+          },
+          "capabilities": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"
+            }
+          },
+          "diagnostics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/diagnostic"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "relative_path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 260,
+      "pattern": "^(?:[A-Za-z0-9._ -]+/)*[A-Za-z0-9._ -]+$"
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "exists"],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/relative_path"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "exists": {
+          "type": "boolean"
+        }
+      }
+    },
+    "config_file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "path",
+        "format",
+        "schema_path",
+        "required",
+        "exists",
+        "schema_exists",
+        "sha256",
+        "schema_sha256"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "path": {
+          "$ref": "#/$defs/relative_path"
+        },
+        "format": {
+          "type": "string",
+          "enum": ["ini-key-value"]
+        },
+        "schema_path": {
+          "$ref": "#/$defs/relative_path"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "exists": {
+          "type": "boolean"
+        },
+        "schema_exists": {
+          "type": "boolean"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "schema_sha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "optional"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "min_version": {
+          "$ref": "#/$defs/version"
+        },
+        "optional": {
+          "type": "boolean"
+        }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["severity", "code", "message"],
+      "properties": {
+        "severity": {
+          "type": "string",
+          "enum": ["error", "warning", "info"]
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "type": ["string", "null"]
+        }
+      }
+    }
+  }
+}

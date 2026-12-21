@@ -2,6 +2,31 @@
 
 All notable changes to this repository are documented here. Historical binary snapshots are described in [docs/historical-releases.md](docs/historical-releases.md).
 
+## [1.02.0] - 2026-12-21
+
+### Added
+
+- Added the optional offline mod manager source under `manager/`, including the protocol v2 manifest/schema loader, activation snapshot checks, safe pack installation and rollback, launch-entry discovery, backup/archive management, and PySide6 desktop UI.
+- Added protocol v2 manifests and declarative configuration schemas for Boss Reinforcements, Boss Priority Plans, and Spirit Ash Attraction so each package can be independently enabled, disabled, configured, upgraded, or removed by the manager.
+- Added the public 1.02 bundle manifest, manager example configuration, and deterministic package builder.
+
+### Changed
+
+- Split the Boss Reinforcements runtime into independently managed core, priority-plan, and Spirit Ash attraction packages while keeping the manager optional and preserving standard me3 loading.
+- Updated public documentation and release metadata for Boss Reinforcements `1.2.17`, Boss Priority Plans `1.0.1`, Spirit Ash Attraction `1.0.13`, and Spirit Ash Contract `1.0.10`.
+- Aligned the Spirit Ash Contract release asset with the `1.0.10` source already published in the repository.
+
+### Fixed
+
+- Corrected package activation so manager disable/remove operations no longer leave the three Boss Reinforcements packages active through stale files or snapshots.
+- Added fail-closed handling for malformed protocol v2 activation snapshots and transactional rollback for failed upgrades and removals.
+- Preserved user-edited INI configuration during manager operations while keeping local configuration, logs, ledgers, archives, and backups outside transaction deletion paths.
+
+### Security
+
+- Kept local manager configuration, `MODLOG.md`, install ledgers, activation snapshots, logs, archives, backups, `.venv`, and build caches out of the public repository.
+- Expanded repository validation to reject personal paths, private manager files, generated directories, runtime artifacts, secrets, and manager/local-data leakage.
+
 ## [0.98.0] - 2026-12-20
 
 ### Added
@@ -25,3 +50,5 @@ All notable changes to this repository are documented here. Historical binary sn
 
 - Withheld components whose upstream has no LICENSE or whose packaged payload contains modified game/Convergence data instead of publishing them with unclear rights.
 - No game binaries, saves, logs, API keys, account tokens, or personal absolute paths are included.
+
+[1.02.0]: https://github.com/kerahangrang-a11y/elden-ring-better-experience/compare/v0.98.0...v1.02.0

@@ -1,0 +1,227 @@
+{
+  "kind": "plugin-config-schema",
+  "schema_version": 2,
+  "plugin_id": "better-exp-boss-priority-plans",
+  "format": "ini-key-value",
+  "groups": [
+    {
+      "id": "malenia",
+      "label": "女武神 · 玛莲妮亚",
+      "description": "尊腐军团主题的 ABC 三套顺序方案。",
+      "fields": [
+        {
+          "section": "PriorityPlan.Malenia",
+          "key": "BossName",
+          "kind": "text",
+          "label": "Boss 匹配名",
+          "help": "匹配 NpcName 或 Smithbox 英文名；多个关键词用逗号分隔。",
+          "default": "Malenia, 玛莲妮亚, 女武神",
+          "effective": "next-encounter"
+        },
+        {
+          "section": "PriorityPlan.Malenia",
+          "key": "CameoId",
+          "kind": "int",
+          "label": "彩蛋 NpcParam ID",
+          "help": "填对应军团主题的强敌/强小 Boss 的 NpcParam ID；0 表示禁用替换。",
+          "default": 30500140,
+          "minimum": 0,
+          "maximum": 99999999,
+          "step": 1,
+          "decimals": 1,
+          "effective": "next-encounter"
+        },
+        {
+          "section": "PriorityPlan.Malenia",
+          "key": "CameoQuote",
+          "kind": "text",
+          "label": "重点方案余威台词",
+          "help": "支持 {name} 占位符，可用 | 分隔多句；留空则回退到主配置或该 Boss 的 3 句内置台词。",
+          "default": "米凯拉的锋刃尚未折断……{name}的余威，容你在此见证。",
+          "effective": "next-encounter"
+        },
+        {
+          "section": "PriorityPlan.Malenia",
+          "key": "SchemeA",
+          "kind": "text",
+          "label": "A 顺序方案",
+          "help": "槽位格式：权重:NpcParamID[:cameo][:corrupt]，多格用逗号分隔；A=1、B=2、C=4。",
+          "default": "A:38000000, A:38000040, B:38000052:cameo",
+          "effective": "next-encounter"
+        },
+        {
+          "section": "PriorityPlan.Malenia",
+          "key": "SchemeB",
+          "kind": "text",
+          "label": "B 顺序方案",
+          "help": "槽位格式：权重:NpcParamID[:cameo][:corrupt]，多格用逗号分隔；A=1、B=2、C=4。",
+          "default": "A:38001040, A:38001052, B:38001056:cameo",
+          "effective": "next-encounter"
+        },
+        {
+          "section": "PriorityPlan.Malenia",
+          "key": "SchemeC",
+          "kind": "text",
+          "label": "C 顺序方案",
+          "help": "槽位格式：权重:NpcParamID[:cameo][:corrupt]，多格用逗号分隔；A=1、B=2、C=4。",
+          "default": "A:38000056, A:38001040, B:38000031:cameo",
+          "effective": "next-encounter"
+        }
+      ]
+    },
+    {
+      "id": "radahn",
+      "label": "碎星 · 拉塔恩",
+      "description": "失乡与流刑军团主题的 ABC 三套顺序方案，含腐败感染槽位。",
+      "fields": [
+        {
+          "section": "PriorityPlan.Radahn",
+          "key": "BossName",
+          "kind": "text",
+          "label": "Boss 匹配名",
+          "help": "匹配 NpcName 或 Smithbox 英文名；多个关键词用逗号分隔。",
+          "default": "Starscourge Radahn, 拉塔恩, 碎星",
+          "effective": "next-encounter"
+        },
+        {
+          "section": "PriorityPlan.Radahn",
+          "key": "CameoId",
+          "kind": "int",
+          "label": "彩蛋 NpcParam ID",
+          "help": "填对应军团主题的强敌/强小 Boss 的 NpcParam ID；0 表示禁用替换。",
+          "default": 30106051,
+          "minimum": 0,
+          "maximum": 99999999,
+          "step": 1,
+          "decimals": 1,
+          "effective": "next-encounter"
+        },
+        {
+          "section": "PriorityPlan.Radahn",
+          "key": "CameoQuote",
+          "kind": "text",
+          "label": "重点方案余威台词",
+          "help": "支持 {name} 占位符，可用 | 分隔多句；留空则回退到主配置或该 Boss 的 3 句内置台词。",
+          "default": "群星仍在颤抖……{name}的旧日威势，已循誓约追至此处。",
+          "effective": "next-encounter"
+        },
+        {
+          "section": "PriorityPlan.Radahn",
+          "key": "SchemeA",
+          "kind": "text",
+          "label": "A 顺序方案",
+          "help": "槽位格式：权重:NpcParamID[:cameo][:corrupt]，多格用逗号分隔；A=1、B=2、C=4。",
+          "default": "A:30000014, A:30000114, B:30100014:cameo:corrupt",
+          "effective": "next-encounter"
+        },
+        {
+          "section": "PriorityPlan.Radahn",
+          "key": "SchemeB",
+          "kind": "text",
+          "label": "B 顺序方案",
+          "help": "槽位格式：权重:NpcParamID[:cameo][:corrupt]，多格用逗号分隔；A=1、B=2、C=4。",
+          "default": "A:30000214, A:30000614, B:30100114:cameo:corrupt",
+          "effective": "next-encounter"
+        },
+        {
+          "section": "PriorityPlan.Radahn",
+          "key": "SchemeC",
+          "kind": "text",
+          "label": "C 顺序方案",
+          "help": "槽位格式：权重:NpcParamID[:cameo][:corrupt]，多格用逗号分隔；A=1、B=2、C=4。",
+          "default": "A:30001014, A:30001114, B:30100140:cameo:corrupt",
+          "effective": "next-encounter"
+        }
+      ]
+    }
+  ],
+  "dynamic_rules": [
+    {
+      "id": "custom-plan-1",
+      "section_prefix": "PriorityPlan.",
+      "key": "BossName",
+      "group_id": "custom_plans",
+      "group_label": "新增重点方案",
+      "group_order": 100,
+      "spec": {
+        "kind": "text",
+        "label": "Boss 匹配名",
+        "help": "匹配 NpcName 或 Smithbox 英文名；多个关键词用逗号分隔。",
+        "effective": "next-encounter"
+      }
+    },
+    {
+      "id": "custom-plan-2",
+      "section_prefix": "PriorityPlan.",
+      "key": "CameoId",
+      "group_id": "custom_plans",
+      "group_label": "新增重点方案",
+      "group_order": 100,
+      "spec": {
+        "kind": "int",
+        "label": "彩蛋 NpcParam ID",
+        "help": "填对应军团主题的强敌/强小 Boss 的 NpcParam ID；0 表示禁用替换。",
+        "effective": "next-encounter",
+        "minimum": 0,
+        "maximum": 99999999,
+        "step": 1
+      }
+    },
+    {
+      "id": "custom-plan-3",
+      "section_prefix": "PriorityPlan.",
+      "key": "CameoQuote",
+      "group_id": "custom_plans",
+      "group_label": "新增重点方案",
+      "group_order": 100,
+      "spec": {
+        "kind": "text",
+        "label": "重点方案余威台词",
+        "help": "支持 {name} 占位符，可用 | 分隔多句；留空则回退到主配置或该 Boss 的 3 句内置台词。",
+        "effective": "next-encounter"
+      }
+    },
+    {
+      "id": "custom-plan-4",
+      "section_prefix": "PriorityPlan.",
+      "key": "SchemeA",
+      "group_id": "custom_plans",
+      "group_label": "新增重点方案",
+      "group_order": 100,
+      "spec": {
+        "kind": "text",
+        "label": "A 顺序方案",
+        "help": "槽位格式：权重:NpcParamID[:cameo][:corrupt]，多格用逗号分隔；A=1、B=2、C=4。",
+        "effective": "next-encounter"
+      }
+    },
+    {
+      "id": "custom-plan-5",
+      "section_prefix": "PriorityPlan.",
+      "key": "SchemeB",
+      "group_id": "custom_plans",
+      "group_label": "新增重点方案",
+      "group_order": 100,
+      "spec": {
+        "kind": "text",
+        "label": "B 顺序方案",
+        "help": "槽位格式：权重:NpcParamID[:cameo][:corrupt]，多格用逗号分隔；A=1、B=2、C=4。",
+        "effective": "next-encounter"
+      }
+    },
+    {
+      "id": "custom-plan-6",
+      "section_prefix": "PriorityPlan.",
+      "key": "SchemeC",
+      "group_id": "custom_plans",
+      "group_label": "新增重点方案",
+      "group_order": 100,
+      "spec": {
+        "kind": "text",
+        "label": "C 顺序方案",
+        "help": "槽位格式：权重:NpcParamID[:cameo][:corrupt]，多格用逗号分隔；A=1、B=2、C=4。",
+        "effective": "next-encounter"
+      }
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+mod activation;
 mod attraction;
 mod config;
 mod log;
@@ -15,7 +16,10 @@ use std::{
 };
 
 use eldenring::{
-    cs::{BlockId, CSTaskGroupIndex, CSTaskImp, SoloParamRepository, WorldChrMan},
+    cs::{
+        BlockId, CSSessionManager, CSTaskGroupIndex, CSTaskImp, LobbyState, ProtocolState,
+        SoloParamRepository, WorldChrMan,
+    },
     fd4::FD4TaskData,
 };
 use fromsoftware_shared::{FromStatic, SharedTaskImpExt};
@@ -34,11 +38,26 @@ const BUILD: &str = concat!(
 );
 const DLL_PROCESS_ATTACH: u32 = 1;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SessionRole {
+    SinglePlayer,
+    Host,
+    Client,
+    Connecting,
+}
+
+impl SessionRole {
+    fn is_authoritative(self) -> bool {
+        matches!(self, Self::SinglePlayer | Self::Host)
+    }
+}
+
 struct State {
     arena: Arena,
     controller: reinforcements::Controller,
     attraction_arena: Arena,
     attraction: attraction::Controller,
+    session_role: Option<SessionRole>,
     next_catalog_try: Option<Instant>,
     catalog_logged: bool,
     had_player: bool,
@@ -52,6 +71,7 @@ impl Default for State {
             controller: reinforcements::Controller::default(),
             attraction_arena: Arena::default(),
             attraction: attraction::Controller::default(),
+            session_role: None,
             next_catalog_try: None,
             catalog_logged: false,
             had_player: false,
@@ -243,6 +263,25 @@ fn frame_inner() {
         );
     }
 
+    let (session_role, player_count) = current_session_role();
+    if state.session_role != Some(session_role) {
+        state.session_role = Some(session_role);
+        state.arena.forget_world();
+        state.controller.reset();
+        state.attraction_arena.forget_world();
+        state.attraction.reset();
+        log::line(
+            true,
+            format_args!(
+                "session authority changed: role={session_role:?} players={player_count} authoritative={}",
+                session_role.is_authoritative()
+            ),
+        );
+    }
+    if !session_role.is_authoritative() {
+        return;
+    }
+
     if !catalog::is_built() && state.next_catalog_try.is_none_or(|at| Instant::now() >= at) {
         state.next_catalog_try = Some(Instant::now() + Duration::from_secs(1));
         let params_ready = unsafe { SoloParamRepository::instance() }.is_ok_and(|repo| {
@@ -300,8 +339,56 @@ fn frame_inner() {
         if !arena.spawned.is_empty() {
             arena.boss_fixes(world, &view);
         }
-        controller.tick(world, arena, &view, player_dead);
-        attraction.tick(world, attraction_arena, &view, player_dead);
+        controller.tick(world, arena, &view, block_id, player_dead);
+        attraction.tick(world, attraction_arena, &view, block_id, player_dead);
+    }
+}
+
+fn current_session_role() -> (SessionRole, usize) {
+    let Ok(session) = (unsafe { CSSessionManager::instance() }) else {
+        return (SessionRole::SinglePlayer, 0);
+    };
+    let local_is_host = session
+        .players
+        .iter()
+        .find(|entry| entry.is_local_player)
+        .map(|entry| entry.is_host);
+    let player_count = session.players.len();
+    let role = resolve_session_role(
+        session.lobby_state,
+        session.protocol_state,
+        local_is_host,
+        player_count,
+    );
+    (role, player_count)
+}
+
+fn resolve_session_role(
+    lobby_state: LobbyState,
+    protocol_state: ProtocolState,
+    local_is_host: Option<bool>,
+    player_count: usize,
+) -> SessionRole {
+    match lobby_state {
+        LobbyState::Host => SessionRole::Host,
+        LobbyState::Client => SessionRole::Client,
+        LobbyState::TryToCreateSession
+        | LobbyState::TryToJoinSession
+        | LobbyState::OnLeaveSession => SessionRole::Connecting,
+        LobbyState::FailedToCreateSession
+        | LobbyState::FailedToJoinSesion
+        | LobbyState::FailedToLeaveSession => SessionRole::SinglePlayer,
+        LobbyState::None => {
+            if player_count > 1 || protocol_state != ProtocolState::None {
+                match local_is_host {
+                    Some(true) => SessionRole::Host,
+                    Some(false) => SessionRole::Client,
+                    None => SessionRole::Connecting,
+                }
+            } else {
+                SessionRole::SinglePlayer
+            }
+        }
     }
 }
 
@@ -310,4 +397,49 @@ fn distance_3d(a: [f32; 3], b: [f32; 3]) -> f32 {
     let dy = a[1] - b[1];
     let dz = a[2] - b[2];
     (dx * dx + dy * dy + dz * dz).sqrt()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn single_player_is_authoritative() {
+        let role = resolve_session_role(LobbyState::None, ProtocolState::None, None, 1);
+        assert_eq!(role, SessionRole::SinglePlayer);
+        assert!(role.is_authoritative());
+    }
+
+    #[test]
+    fn host_is_authoritative() {
+        let role = resolve_session_role(LobbyState::Host, ProtocolState::Ingame, Some(true), 2);
+        assert_eq!(role, SessionRole::Host);
+        assert!(role.is_authoritative());
+    }
+
+    #[test]
+    fn client_does_not_settle_reinforcements() {
+        let role = resolve_session_role(LobbyState::Client, ProtocolState::Ingame, Some(false), 2);
+        assert_eq!(role, SessionRole::Client);
+        assert!(!role.is_authoritative());
+    }
+
+    #[test]
+    fn lobby_none_uses_local_session_membership() {
+        let role = resolve_session_role(LobbyState::None, ProtocolState::Ingame, Some(false), 2);
+        assert_eq!(role, SessionRole::Client);
+        assert!(!role.is_authoritative());
+    }
+
+    #[test]
+    fn connecting_does_not_settle_reinforcements() {
+        let role = resolve_session_role(
+            LobbyState::TryToJoinSession,
+            ProtocolState::JoinCheck,
+            None,
+            0,
+        );
+        assert_eq!(role, SessionRole::Connecting);
+        assert!(!role.is_authoritative());
+    }
 }

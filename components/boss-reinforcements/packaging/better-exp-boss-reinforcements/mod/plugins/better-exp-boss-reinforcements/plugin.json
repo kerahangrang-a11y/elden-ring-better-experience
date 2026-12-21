@@ -1,0 +1,30 @@
+{
+  "kind": "plugin-manifest",
+  "schema_version": 2,
+  "id": "better-exp-boss-reinforcements",
+  "name": "更坏的体验：首领动态增援",
+  "version": "1.2.17",
+  "description": "在 Boss 战中生成动态增援、重点方案编成与稀有强敌残影，并由模组管理器协议 v2 控制运行时激活状态。",
+  "activation": {
+    "kind": "core",
+    "id": "better-exp-boss-reinforcements"
+  },
+  "runtime": {
+    "path": "dll/BetterExperience.BossReinforcements.dll",
+    "optional": false
+  },
+  "config_files": [
+    {
+      "id": "main",
+      "name": "Boss 增援配置",
+      "path": "dll/BetterExperience.BossReinforcements.ini",
+      "format": "ini-key-value",
+      "schema_path": "plugins/better-exp-boss-reinforcements/config.schema.json",
+      "required": true
+    }
+  ],
+  "capabilities": [
+    "activation.gate.v2",
+    "reinforcements.boss"
+  ]
+}

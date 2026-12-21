@@ -1,0 +1,494 @@
+{
+  "kind": "plugin-config-schema",
+  "schema_version": 2,
+  "plugin_id": "better-exp-boss-reinforcements",
+  "format": "ini-key-value",
+  "groups": [
+    {
+      "id": "general",
+      "label": "基础与模式",
+      "description": "控制 Boss 增援总开关、编成模式、目标数量与场上权重上限。",
+      "fields": [
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "Enabled",
+          "kind": "bool",
+          "label": "启用 Boss 增援",
+          "help": "关闭后清理当前增援，且不再触发新的 Boss 增援。",
+          "default": true,
+          "effective": "live"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "Mode",
+          "kind": "choice",
+          "label": "增援模式",
+          "help": "自适应会按区域与场上兵种轮换；也可固定为小兵队、精英或小 Boss。",
+          "default": "Adaptive",
+          "choices": [
+            {
+              "value": "Adaptive",
+              "label": "自适应"
+            },
+            {
+              "value": "Squad",
+              "label": "小兵队 A"
+            },
+            {
+              "value": "Elites",
+              "label": "精英 B"
+            },
+            {
+              "value": "MiniBoss",
+              "label": "小 Boss C"
+            }
+          ],
+          "effective": "next-encounter"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "SquadCount",
+          "kind": "int",
+          "label": "小兵队目标数量",
+          "help": "范围 1-10；实际生成数还受场上权重上限 G 约束。",
+          "default": 5,
+          "minimum": 1,
+          "maximum": 10,
+          "step": 1,
+          "decimals": 1,
+          "effective": "next-encounter",
+          "unit": "名"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "EliteCount",
+          "kind": "int",
+          "label": "精英目标数量",
+          "help": "范围 1-6；每名精英权重为 B=2。",
+          "default": 2,
+          "minimum": 1,
+          "maximum": 6,
+          "step": 1,
+          "decimals": 1,
+          "effective": "next-encounter",
+          "unit": "名"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "MiniBossCount",
+          "kind": "int",
+          "label": "小 Boss 目标数量",
+          "help": "范围 1-3；每名小 Boss 权重为 C=4。",
+          "default": 1,
+          "minimum": 1,
+          "maximum": 3,
+          "step": 1,
+          "decimals": 1,
+          "effective": "next-encounter",
+          "unit": "名"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "MaxFieldUnits",
+          "kind": "int",
+          "label": "场上单位权重上限 G",
+          "help": "A 小兵=1、B 精英=2、C 小 Boss=4；仅当当前权重+新权重≤G 时生成。\n难度对应：1-3 极低；4-5 低；6 标准；7-9 偏高；10-15 高；16-30 极限。",
+          "default": 6,
+          "minimum": 1,
+          "maximum": 30,
+          "step": 1,
+          "decimals": 1,
+          "use_slider": true,
+          "effective": "live",
+          "unit": "权重",
+          "difficulty": "1-3 极低；4-5 低；6 标准；7-9 偏高；10-15 高；16-30 极限。"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "PriorityPlansEnabled",
+          "kind": "bool",
+          "label": "启用重点 Boss 顺序方案",
+          "help": "为女武神与碎星启用 ABC 三套脚本，每场随机选一套并在复活时轮换。",
+          "default": true,
+          "effective": "next-encounter"
+        }
+      ]
+    },
+    {
+      "id": "revive",
+      "label": "复活节奏与轮换",
+      "description": "控制不同兵种的补充节奏，以及复活时是否重新抽取编成。",
+      "fields": [
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "SquadRevivesPerMinute",
+          "kind": "int",
+          "label": "小兵每分钟复活次数",
+          "help": "范围 1-60；默认 3，即约每 20 秒补 1 名小兵。",
+          "default": 3,
+          "minimum": 1,
+          "maximum": 60,
+          "step": 1,
+          "decimals": 1,
+          "use_slider": true,
+          "effective": "live",
+          "unit": "次/分钟",
+          "difficulty": "默认每分钟 3 次，约每 20 秒补 1 名小兵。"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "EliteRevivesPerMinute",
+          "kind": "int",
+          "label": "精英每分钟复活次数",
+          "help": "范围 1-30；默认 1，即每 60 秒补 1 名精英。",
+          "default": 1,
+          "minimum": 1,
+          "maximum": 30,
+          "step": 1,
+          "decimals": 1,
+          "use_slider": true,
+          "effective": "live",
+          "unit": "次/分钟",
+          "difficulty": "默认每分钟 1 次，约每 60 秒补 1 名精英。"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "MiniBossReviveSeconds",
+          "kind": "int",
+          "label": "小 Boss 复活间隔",
+          "help": "范围 10-600 秒；默认 120 秒。",
+          "default": 120,
+          "minimum": 10,
+          "maximum": 600,
+          "step": 10,
+          "decimals": 1,
+          "use_slider": true,
+          "effective": "live",
+          "unit": "秒",
+          "difficulty": "默认 120 秒，越高压力越低。"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "RotateOnRevive",
+          "kind": "bool",
+          "label": "复活时轮换兵种",
+          "help": "开启后重新抽取本地兵种/阵型；重点 Boss 在 ABC 三套方案之间轮换。",
+          "default": true,
+          "effective": "next-encounter"
+        }
+      ]
+    },
+    {
+      "id": "cameo",
+      "label": "余威残影与台词",
+      "description": "控制稀有残影的触发概率、体型、生命、承伤和进场台词。",
+      "fields": [
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "MiniBossCameoChancePercent",
+          "kind": "int",
+          "label": "普通小 Boss 余威残影概率",
+          "help": "范围 0-50%，默认 4%。Boss 战已有主 Boss 与动态增援，因此保持低概率；仅从人形、动作可复用、非巨型/场地脚本型高人气 Boss 抽取；弱小 Boss 不会进入彩蛋池。",
+          "default": 4,
+          "minimum": 0,
+          "maximum": 50,
+          "step": 1,
+          "decimals": 1,
+          "use_slider": true,
+          "effective": "live",
+          "difficulty": "默认 4%，稀有惊喜档位。"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "PriorityCameoChancePercent",
+          "kind": "int",
+          "label": "重点方案余威残影概率",
+          "help": "范围 0-60%，默认 12%。高于普通池，但仍遵守对应军团主题。",
+          "default": 12,
+          "minimum": 0,
+          "maximum": 60,
+          "step": 1,
+          "decimals": 1,
+          "use_slider": true,
+          "effective": "live",
+          "difficulty": "默认 12%，高于普通池但仍受重点方案主题约束。"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "CameoScalePercent",
+          "kind": "int",
+          "label": "余威残影体型",
+          "help": "范围 65-90%，默认 78%。下限较高以免看起来像幼体化 Boss 或产生比例违和。",
+          "default": 78,
+          "minimum": 65,
+          "maximum": 90,
+          "step": 1,
+          "decimals": 1,
+          "use_slider": true,
+          "effective": "live"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "CameoHpPercent",
+          "kind": "int",
+          "label": "余威残影最大生命",
+          "help": "范围 20-100%，默认 35%；按原始 NpcParam 最大生命缩放，后续再乘残影曲线。Boss 战中残影是额外援军，不应再接近第二个完整 Boss。实际通过运行时生命倍率应用，兼容无缝联机、NG+ 与 NPC 血量模组。",
+          "default": 35,
+          "minimum": 20,
+          "maximum": 100,
+          "step": 1,
+          "decimals": 1,
+          "use_slider": true,
+          "effective": "live",
+          "difficulty": "默认 35%，避免残影接近第二名完整 Boss。"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "CameoDamageTakenPercent",
+          "kind": "int",
+          "label": "余威残影承伤",
+          "help": "范围 100-300%，默认 150%；数值越高越脆。",
+          "default": 150,
+          "minimum": 100,
+          "maximum": 300,
+          "step": 1,
+          "decimals": 1,
+          "use_slider": true,
+          "effective": "live"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "CameoQuote",
+          "kind": "text",
+          "label": "通用余威残影台词",
+          "help": "支持 {name} 占位符，多个候选用 | 分隔；留空时使用每个 Boss 的 3 句内置专属台词。",
+          "default": "",
+          "effective": "live"
+        }
+      ]
+    },
+    {
+      "id": "corrupt",
+      "label": "腐败感染者",
+      "description": "控制碎星重点方案中腐败感染单位的体型、生命与承伤。",
+      "fields": [
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "CorruptSizePercent",
+          "kind": "int",
+          "label": "腐败感染者体型",
+          "help": "范围 100-160%，默认 115%；腐败单位会以 Team 29 无差别敌对。",
+          "default": 115,
+          "minimum": 100,
+          "maximum": 160,
+          "step": 1,
+          "decimals": 1,
+          "use_slider": true,
+          "effective": "live"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "CorruptHpPercent",
+          "kind": "int",
+          "label": "腐败感染者最大生命",
+          "help": "范围 100-200%，默认 135%。",
+          "default": 135,
+          "minimum": 100,
+          "maximum": 200,
+          "step": 1,
+          "decimals": 1,
+          "use_slider": true,
+          "effective": "live"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "CorruptDamageTakenPercent",
+          "kind": "int",
+          "label": "腐败感染者承伤",
+          "help": "范围 30-100%，默认 75%；数值越低越硬。",
+          "default": 75,
+          "minimum": 30,
+          "maximum": 100,
+          "step": 1,
+          "decimals": 1,
+          "use_slider": true,
+          "effective": "live"
+        }
+      ]
+    },
+    {
+      "id": "placement",
+      "label": "识别与生成",
+      "description": "控制 Boss 识别距离、兜底血量和增援生成位置、行动延迟。",
+      "fields": [
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "BossSearchRadius",
+          "kind": "float",
+          "label": "Boss 检索半径",
+          "help": "范围 20-200 米；在玩家周围寻找活跃 Boss 的距离。",
+          "default": 100.0,
+          "minimum": 20.0,
+          "maximum": 200.0,
+          "step": 1.0,
+          "decimals": 1,
+          "use_slider": true,
+          "effective": "live",
+          "unit": "米"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "FallbackBossMinHp",
+          "kind": "int",
+          "label": "自定义 Boss 兜底血量阈值",
+          "help": "原版 Boss 标志未置位时，玩家锁定的敌人最大生命不低于此值才按 Boss 战处理。范围 500-20000，默认 3000；只影响识别，不改 Boss 数值。",
+          "default": 3000,
+          "minimum": 500,
+          "maximum": 20000,
+          "step": 100,
+          "decimals": 1,
+          "use_slider": true,
+          "effective": "live",
+          "unit": "HP"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "SpawnRadius",
+          "kind": "float",
+          "label": "开阔地生成半径",
+          "help": "范围 2.8-8 米；用于 Boss 附近和玩家附近的射线开阔点探测。",
+          "default": 5.2,
+          "minimum": 2.8,
+          "maximum": 8.0,
+          "step": 0.1,
+          "decimals": 1,
+          "use_slider": true,
+          "effective": "live",
+          "unit": "米"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "BossSpawnDelaySeconds",
+          "kind": "float",
+          "label": "Boss 附近行动延迟",
+          "help": "范围 0-10 秒，默认 1.0 秒；在 Boss 附近实际生成后才开始计时。",
+          "default": 1.0,
+          "minimum": 0.0,
+          "maximum": 10.0,
+          "step": 0.1,
+          "decimals": 1,
+          "use_slider": true,
+          "effective": "live",
+          "unit": "秒"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "PlayerNearSpawnDelaySeconds",
+          "kind": "float",
+          "label": "玩家附近行动延迟",
+          "help": "范围 0-10 秒，默认 2.0 秒；找不到 Boss 或其附近无开阔点时使用。",
+          "default": 2.0,
+          "minimum": 0.0,
+          "maximum": 10.0,
+          "step": 0.1,
+          "decimals": 1,
+          "use_slider": true,
+          "effective": "live",
+          "unit": "秒"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "PlayerExactSpawnDelaySeconds",
+          "kind": "float",
+          "label": "玩家身上行动延迟",
+          "help": "范围 0-10 秒，默认 3.0 秒；仅当前两种地点都无合适落点时使用。",
+          "default": 3.0,
+          "minimum": 0.0,
+          "maximum": 10.0,
+          "step": 0.1,
+          "decimals": 1,
+          "use_slider": true,
+          "effective": "live",
+          "unit": "秒"
+        }
+      ]
+    },
+    {
+      "id": "prompts",
+      "label": "提示与兼容",
+      "description": "控制进场提示样式，以及其他模组占用自定义文本钩子时的原生替补文本。",
+      "fields": [
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "PromptStyle",
+          "kind": "choice",
+          "label": "提示样式",
+          "help": "Auto 在 Boss 战中用不打断操作的提示；也可强制 Notification 或 Modal 原生确认黑框。",
+          "default": "Auto",
+          "choices": [
+            {
+              "value": "Auto",
+              "label": "自动（推荐）"
+            },
+            {
+              "value": "Notification",
+              "label": "顶部提示"
+            },
+            {
+              "value": "Modal",
+              "label": "原生确认黑框"
+            }
+          ],
+          "effective": "live"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "FallbackNotificationTextId",
+          "kind": "int",
+          "label": "顶部提示替补文本 ID",
+          "help": "自定义文本钩子不可用时使用 EventTextForMap ID；默认 20600“野兽眼眸正在颤动。”。",
+          "default": 20600,
+          "minimum": 0,
+          "maximum": 2000000000,
+          "step": 1,
+          "decimals": 1,
+          "advanced": true,
+          "effective": "live",
+          "unit": "ID"
+        },
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "FallbackModalTextId",
+          "kind": "int",
+          "label": "确认黑框替补文本 ID",
+          "help": "自定义文本钩子不可用时使用 EventTextForTalk ID；默认 22230009“我听到了声音”。",
+          "default": 22230009,
+          "minimum": 0,
+          "maximum": 2000000000,
+          "step": 1,
+          "decimals": 1,
+          "advanced": true,
+          "effective": "live",
+          "unit": "ID"
+        }
+      ]
+    },
+    {
+      "id": "diagnostics",
+      "label": "诊断",
+      "description": "仅在排查生成、复活、残影播报和权重问题时开启调试日志。",
+      "fields": [
+        {
+          "section": "BetterExperience.BossReinforcements",
+          "key": "LogEnabled",
+          "kind": "bool",
+          "label": "写入调试日志",
+          "help": "记录权重、生成来源、行动延迟、重点方案、腐败与余威残影播报结果。",
+          "default": true,
+          "advanced": true,
+          "effective": "live"
+        }
+      ]
+    }
+  ]
+}
