@@ -11,7 +11,7 @@ The original Better Experience code is provided under the repository-level MIT L
 - Local changes are maintained in [components/spirit-ash-contract](components/spirit-ash-contract/).
 - Preserved files: [LICENSE-MIT](components/spirit-ash-contract/LICENSE-MIT), [LICENSE-APACHE](components/spirit-ash-contract/LICENSE-APACHE), and [THIRD-PARTY-NOTICES.txt](components/spirit-ash-contract/THIRD-PARTY-NOTICES.txt).
 
-## Boss Reinforcements, Spirit Ash Attraction, and Boss Priority Plans
+## Worse Experience: Boss Reinforcements, Boss Priority Plans, and Spirit Ash Attraction
 
 - Upstream character spawning, catalog, Boss fixes, and configuration code: [ArialSenki/NpcSpawner](https://github.com/ArialSenki/NpcSpawner) version 1.2.2-beta, commit `3fef5f8dc1753a86a67008e7a797d0ec6b08782d`, licensed under MIT OR Apache-2.0.
 - NpcParam names and map-zone data included through the NpcSpawner source/data layout retain the upstream Smithbox and data notices.
@@ -26,6 +26,7 @@ The original Better Experience code is provided under the repository-level MIT L
 ## Optional Mod Manager
 
 - The optional manager source under `manager/` is original Better Experience code and follows the repository-level MIT License.
+- The manager depends on a user-installed `me3` runtime and existing `.me3` profile; `me3` is not vendored or redistributed in this repository.
 - Runtime Python dependencies declared in `manager/pyproject.toml` include `jsonschema`, `tomli-w`, `PySide6-Essentials`, and `python-lucide`. They are installed from package indexes and are not vendored in this repository.
 - Development dependencies such as `pytest` and `ruff` are likewise declared but not vendored.
 - No local manager configuration, install ledger, activation snapshot, log, archive, backup, or save data is published.

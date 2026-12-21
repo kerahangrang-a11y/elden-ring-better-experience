@@ -12,6 +12,10 @@
 
 Other game, Convergence, me3, or operating-system versions are untested. A game or overhaul update can move native RVAs, Param layouts, HKS paths, or script entry points.
 
+## Manager Requirements
+
+The ER Mod Manager is optional and source-only. It depends on a user-installed, working `me3` 0.13.0 executable and an existing `.me3` profile; it does not bundle `me3.exe`, replace me3, or launch through `start_protected_game.exe`. Running the manager requires Windows x64, Python 3.12+, and `uv`; install GUI dependencies with `uv sync --extra gui`. Without Python/uv, use a plain me3 profile instead.
+
 ## Offline and Seamless Co-op
 
 - These mods are **offline only**. Keep Easy Anti-Cheat disabled and do not use them in official online mode or an EAC-protected session.
@@ -32,10 +36,10 @@ Other game, Convergence, me3, or operating-system versions are untested. A game 
 | Component | Version | Distribution |
 |---|---:|---|
 | Spirit Ash Contract | 1.0.10 | Source + native release |
-| Boss Reinforcements | 1.2.17 | Protocol v2 source + native release |
-| Boss Priority Plans | 1.0.1 | Protocol v2 config/module release |
-| Spirit Ash Attraction | 1.0.13 | Protocol v2 config/module release |
-| ER Mod Manager | 0.1.0 | Optional source under `manager/` |
+| Worse Experience: Boss Reinforcements | 1.2.17 | Protocol v2 source + native release |
+| Worse Experience: Boss Priority Plans | 1.0.1 | Protocol v2 config/module release |
+| Worse Experience: Spirit Ash Attraction | 1.0.13 | Protocol v2 config/module release |
+| ER Mod Manager | 0.1.0 | Optional source under `manager/`; depends on me3, Python 3.12+, and uv |
 | Enemy Health Balance | 1.1.0 | Source + native release |
 | Death Runes | 1.0.0 | Source-only HKS module/hook |
 | Great Rune Lantern | 1.0.0 | Source-only legacy HKS module/hook |

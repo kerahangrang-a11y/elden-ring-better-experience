@@ -6,14 +6,14 @@ Historical packages are binary snapshots for compatibility rollback and comparis
 
 Release assets:
 
-- `BetterExperience-BossReinforcements-v1.2.17.zip`
-- `BetterExperience-BossPriorityPlans-v1.0.1.zip`
-- `BetterExperience-SpiritAshAttraction-v1.0.13.zip`
+- `WorseExperience-BossReinforcements-v1.2.17.zip`
+- `WorseExperience-BossPriorityPlans-v1.0.1.zip`
+- `WorseExperience-SpiritAshAttraction-v1.0.13.zip`
 - `BetterExperience-SpiritAshContract-v1.0.10.zip`
 - `package-index.json`
 - `SHA256SUMS.txt`
 
-The protocol v2 archives use ASCII filenames so GitHub Release downloads remain portable across clients; their manager display names remain Chinese. Each includes its own `plugin.json`, `config.schema.json`, and effective INI/DLL files; the manager can install, enable, disable, configure, and remove the packages independently. The package index records per-file and per-archive SHA-256 hashes. `SpiritAshContract` `1.0.10` is included to align the public binary asset with the source version already published in the repository.
+The three protocol v2 packages use the “更坏的体验 / Worse Experience” public series name. Their filenames are portable ASCII names, while manager display names remain Chinese; internal `better-exp-*` IDs and `BetterExperience.*` DLL/INI paths remain unchanged for protocol and profile compatibility. Each archive includes its own `plugin.json`, `config.schema.json`, and effective INI/DLL files; the manager can install, enable, disable, configure, and remove the packages independently. The package index records per-file and per-archive SHA-256 hashes. `SpiritAshContract` `1.0.10` is included to align the public binary asset with the source version already published in the repository.
 
 ## Historical Stable Release: `v0.98.0`
 

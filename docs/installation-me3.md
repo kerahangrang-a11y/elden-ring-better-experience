@@ -1,14 +1,17 @@
 # Installation With the Optional Manager or Plain me3
 
-The `v1.02.0` release publishes an optional offline manager source under `manager/` and protocol v2 packages for Boss Reinforcements, Boss Priority Plans, and Spirit Ash Attraction. The manager is not a runtime requirement: the native DLLs and INI files can still be loaded by a standard Convergence or Convergence + Seamless profile.
+The `v1.02.0` release publishes an optional offline manager source under `manager/` and protocol v2 packages for **Worse Experience: Boss Reinforcements**, **Worse Experience: Boss Priority Plans**, and **Worse Experience: Spirit Ash Attraction**. The manager is not a runtime requirement: the native DLLs and INI files can still be loaded by a standard Convergence or Convergence + Seamless profile.
+
+**Manager prerequisites:** the manager depends on a user-installed and working `me3` 0.13.0 executable plus an existing `.me3` profile. It does not bundle `me3.exe` and does not replace me3. The public release contains manager source only, so Windows x64, Python 3.12+, and `uv` are also required. The GUI dependencies are installed with `uv sync --extra gui`.
 
 ## Manager-Based Installation
 
 1. Download the three protocol v2 packages, Spirit Ash Contract `1.0.10`, `package-index.json`, and `SHA256SUMS.txt` from the `v1.02.0` Release.
-2. Start `启动管理器.cmd` inside the repository's `manager/` directory. Prepare a local configuration from `manager/config/manager.example.toml`, replacing the example paths with your own game and profile locations.
-3. Use the **Plugins** page to install the packages. The manager resolves the shared Boss Reinforcements core, keeps the Priority Plans and Spirit Ash Attraction modules independently switchable, and updates `mod/plugins/activation.json` after every state change.
-4. Use the schema-backed configuration page to edit supported INI values. User-edited INI contents survive disable and re-enable operations.
-5. Verify that the managed profile, install ledger, and activation snapshot point to the same effective state before launching. Malformed or version-mismatched protocol v2 snapshots fail closed.
+2. Install `me3` 0.13.0 and confirm that `me3.exe` can parse and launch your normal Convergence or Convergence + Seamless profile. The manager does not bundle me3.
+3. Install Python 3.12+ and `uv`, open the repository's `manager/` directory, and run `uv sync --extra gui`. Copy `config/manager.example.toml` to `config/manager.toml`, replacing the example paths with your own game, `me3.exe`, profile, and data locations.
+4. Start `启动管理器.cmd` inside `manager/`, then use the **Plugins** page to install the packages. The manager resolves the shared Worse Experience: Boss Reinforcements core, keeps the Boss Priority Plans and Spirit Ash Attraction modules independently switchable, and updates `mod/plugins/activation.json` after every state change.
+5. Use the schema-backed configuration page to edit supported INI values. User-edited INI contents survive disable and re-enable operations.
+6. Verify that the managed profile, install ledger, and activation snapshot point to the same effective state before launching through me3. Malformed or version-mismatched protocol v2 snapshots fail closed.
 
 See [manager/README.md](../manager/README.md) for the manager's command line, UI, backup/archive, deletion, and launch-entry workflows.
 
@@ -36,7 +39,7 @@ mod/
       config.schema.json
 ```
 
-The core archive contains the Boss Reinforcements DLL and main INI. The Priority Plans and Spirit Ash Attraction archives contain their own INI, manifest, and schema; both declare a runtime dependency on the core package.
+The core archive contains the Worse Experience: Boss Reinforcements DLL and main INI. The Boss Priority Plans and Spirit Ash Attraction archives contain their own INI, manifest, and schema; both declare a runtime dependency on the core package. Internal `better-exp-*` IDs and `BetterExperience.*` runtime filenames remain unchanged for protocol and profile compatibility.
 
 `BetterExperience-SpiritAshContract-v1.0.10.zip` is a separate native package with `mod/dll/BetterExperience.SpiritAshes.dll` and its INI. It is included in `v1.02.0` to align the public binary asset with the source version already in the repository.
 
@@ -98,7 +101,7 @@ Append the `[[natives]]` entries from [profile-snippet.me3](../profile-snippet.m
 
 ## Disabling or Removing Components
 
-- With the manager, disable the relevant package and rebuild the managed profile/activation snapshot. Disabling Priority Plans or Spirit Ash Attraction removes or excludes its module state without removing the shared core.
+- With the manager, disable the relevant package and rebuild the managed profile/activation snapshot. Disabling Boss Priority Plans or Spirit Ash Attraction removes or excludes its module state without removing the shared Worse Experience core.
 - In plain me3 mode, remove the component's `--native` argument or matching `[[natives]]` block. Removing `BetterExperience.BossReinforcements.Plans.ini` or `BetterExperience.SpiritAshAttraction.ini` stops the corresponding optional subsystem while leaving the core DLL available.
 - To uninstall the whole plain-me3 layout, exit the game, remove the Better Experience native arguments/profile entries, and delete the Better Experience folder.
 - Restore your saved `.me3` profile and save backup if you modified them.

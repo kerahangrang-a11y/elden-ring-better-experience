@@ -39,7 +39,7 @@ class PackageSpec:
 PACKAGE_SPECS = (
     PackageSpec(
         package_id="better-exp-boss-reinforcements",
-        asset_stem="BetterExperience-BossReinforcements",
+        asset_stem="WorseExperience-BossReinforcements",
         config_sources=(
             (
                 "dll/BetterExperience.BossReinforcements.ini",
@@ -50,7 +50,7 @@ PACKAGE_SPECS = (
     ),
     PackageSpec(
         package_id="better-exp-boss-priority-plans",
-        asset_stem="BetterExperience-BossPriorityPlans",
+        asset_stem="WorseExperience-BossPriorityPlans",
         config_sources=(
             (
                 "dll/BetterExperience.BossReinforcements.Plans.ini",
@@ -60,7 +60,7 @@ PACKAGE_SPECS = (
     ),
     PackageSpec(
         package_id="better-exp-spirit-ash-attraction",
-        asset_stem="BetterExperience-SpiritAshAttraction",
+        asset_stem="WorseExperience-SpiritAshAttraction",
         config_sources=(
             (
                 "dll/BetterExperience.SpiritAshAttraction.ini",

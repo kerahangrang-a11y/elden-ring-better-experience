@@ -198,6 +198,14 @@ def main() -> int:
                     errors.append("optional manager must be marked source_only")
                 if manager.get("runtime_dependency") is not False:
                     errors.append("optional manager must not be a runtime dependency")
+                if manager.get("requires_me3") is not True:
+                    errors.append("optional manager must document its me3 runtime dependency")
+                if manager.get("bundled_me3") is not False:
+                    errors.append("optional manager must state that me3 is not bundled")
+                if manager.get("requires_python") != ">=3.12":
+                    errors.append("optional manager must document Python 3.12 or newer")
+                if manager.get("requires_uv") is not True:
+                    errors.append("optional manager must document its uv requirement")
 
             components = manifest.get("components")
             if not isinstance(components, list):
@@ -228,9 +236,9 @@ def main() -> int:
                 errors.append("current manifest main_release.assets must be a list")
             else:
                 expected_assets = {
-                    "BetterExperience-BossReinforcements-v1.2.17.zip",
-                    "BetterExperience-BossPriorityPlans-v1.0.1.zip",
-                    "BetterExperience-SpiritAshAttraction-v1.0.13.zip",
+                    "WorseExperience-BossReinforcements-v1.2.17.zip",
+                    "WorseExperience-BossPriorityPlans-v1.0.1.zip",
+                    "WorseExperience-SpiritAshAttraction-v1.0.13.zip",
                     "BetterExperience-SpiritAshContract-v1.0.10.zip",
                     "package-index.json",
                     "SHA256SUMS.txt",

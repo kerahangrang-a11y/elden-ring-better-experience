@@ -12,7 +12,7 @@
   },
   "distribution": {
     "custom_mod_manager_required": false,
-    "release_layout": "protocol v2 packages for the optional offline manager, plus standard me3 loadable DLL/INI content",
+    "release_layout": "Worse Experience protocol v2 packages for the optional offline manager, plus standard me3 loadable DLL/INI content",
     "homepage": "https://github.com/kerahangrang-a11y/elden-ring-better-experience"
   },
   "optional_manager": {
@@ -21,6 +21,10 @@
     "version": "0.1.0",
     "source_only": true,
     "runtime_dependency": false,
+    "requires_me3": true,
+    "bundled_me3": false,
+    "requires_python": ">=3.12",
+    "requires_uv": true,
     "license": "repository MIT",
     "local_data_excluded": [
       "config/manager.toml",
@@ -34,9 +38,9 @@
   "main_release": {
     "tag": "v1.02.0",
     "assets": [
-      "BetterExperience-BossReinforcements-v1.2.17.zip",
-      "BetterExperience-BossPriorityPlans-v1.0.1.zip",
-      "BetterExperience-SpiritAshAttraction-v1.0.13.zip",
+      "WorseExperience-BossReinforcements-v1.2.17.zip",
+      "WorseExperience-BossPriorityPlans-v1.0.1.zip",
+      "WorseExperience-SpiritAshAttraction-v1.0.13.zip",
       "BetterExperience-SpiritAshContract-v1.0.10.zip",
       "package-index.json",
       "SHA256SUMS.txt"
@@ -53,7 +57,7 @@
     },
     {
       "id": "better-exp-boss-reinforcements",
-      "name": "Boss Reinforcements",
+      "name": "更坏的体验：首领动态增援 / Worse Experience: Boss Reinforcements",
       "version": "1.2.17",
       "distribution": "source and native release",
       "upstream": "ArialSenki/NpcSpawner 1.2.2-beta (MIT OR Apache-2.0)",
@@ -61,7 +65,7 @@
     },
     {
       "id": "better-exp-boss-priority-plans",
-      "name": "Boss Priority Plans",
+      "name": "更坏的体验：重点首领顺序刷怪方案 / Worse Experience: Boss Priority Plans",
       "version": "1.0.1",
       "distribution": "protocol v2 config package and source",
       "upstream": "companion config for Boss Reinforcements",
@@ -69,7 +73,7 @@
     },
     {
       "id": "better-exp-spirit-ash-attraction",
-      "name": "Spirit Ash Attraction",
+      "name": "更坏的体验：骨灰随行吸引敌人平衡补丁 / Worse Experience: Spirit Ash Attraction",
       "version": "1.0.13",
       "distribution": "protocol v2 config package and source",
       "upstream": "companion config/source in Boss Reinforcements",
