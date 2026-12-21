@@ -13,7 +13,7 @@ All notable changes to this repository are documented here. Historical binary sn
 ### Changed
 
 - Split the Boss Reinforcements runtime into independently managed core, priority-plan, and Spirit Ash attraction packages while keeping the manager optional and preserving standard me3 loading.
-- Updated public documentation and release metadata for Boss Reinforcements `1.2.17`, Boss Priority Plans `1.0.1`, Spirit Ash Attraction `1.0.13`, and Spirit Ash Contract `1.0.10`.
+- Updated public documentation and release metadata for Worse Experience: Boss Reinforcements `1.2.17`, Worse Experience: Boss Priority Plans `1.0.1`, Worse Experience: Spirit Ash Attraction `1.0.13`, and Better Experience: Spirit Ash Contract `1.0.10`.
 - Aligned the Spirit Ash Contract release asset with the `1.0.10` source already published in the repository.
 
 ### Fixed
@@ -21,7 +21,7 @@ All notable changes to this repository are documented here. Historical binary sn
 - Corrected package activation so manager disable/remove operations no longer leave the three Boss Reinforcements packages active through stale files or snapshots.
 - Added fail-closed handling for malformed protocol v2 activation snapshots and transactional rollback for failed upgrades and removals.
 - Preserved user-edited INI configuration during manager operations while keeping local configuration, logs, ledgers, archives, and backups outside transaction deletion paths.
-- Normalized protocol v2 release archive filenames to portable ASCII names while preserving Chinese plugin display names in the manager.
+- Standardized the three protocol v2 archives under the “更坏的体验 / Worse Experience” series with portable ASCII filenames while preserving internal `better-exp-*` IDs and `BetterExperience.*` runtime paths.
 
 ### Security
 

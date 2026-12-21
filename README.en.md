@@ -2,9 +2,9 @@
 
 [中文 README](README.md)
 
-The **Better Experience** series contains gameplay and quality-of-life extensions for the ELDEN RING **Convergence** overhaul. The tested baseline is **ELDEN RING 1.17.2 (2.7.2.0) + Convergence 3.x + me3 0.13.0**. Some features target local/friends-only **Seamless Co-op 2.0.3** sessions.
+The **Better Experience** series and its challenge-focused **Worse Experience** branch contain gameplay and quality-of-life extensions for the ELDEN RING **Convergence** overhaul. The tested baseline is **ELDEN RING 1.17.2 (2.7.2.0) + Convergence 3.x + me3 0.13.0**. Some features target local/friends-only **Seamless Co-op 2.0.3** sessions.
 
-This repository contains original source code, build scripts, configuration templates, protocol v2 release metadata, documentation, the optional manager source, and reviewed historical release assets. It does **not** include the game, original game data, saves, runtime logs, machine-specific configuration, or unlicensed third-party code. Native DLLs can still be loaded by a standard me3 profile without the manager.
+This repository contains original source code, build scripts, configuration templates, protocol v2 release metadata, documentation, the optional manager source, and reviewed historical release assets. It does **not** include the game, original game data, saves, runtime logs, machine-specific configuration, or unlicensed third-party code. Native DLLs can still be loaded by a standard me3 profile without the manager. **The optional manager depends on a user-installed me3 0.13.0 executable and profile; it does not bundle `me3.exe`. It is source-only and requires Windows x64, Python 3.12+, and `uv`.**
 
 ## AI Disclosure
 
@@ -19,7 +19,7 @@ Requirements, constraints, tests, and acceptance criteria were provided by the p
 
 ## Public Components
 
-The current `v1.02.0` release includes Boss Reinforcements `1.2.17`, Boss Priority Plans `1.0.1`, Spirit Ash Attraction `1.0.13`, Spirit Ash Contract `1.0.10`, and the optional manager source under `manager/`. The following components are intentionally withheld from this public repository:
+The current `v1.02.0` release includes **Worse Experience: Boss Reinforcements** `1.2.17`, **Worse Experience: Boss Priority Plans** `1.0.1`, **Worse Experience: Spirit Ash Attraction** `1.0.13`, **Better Experience: Spirit Ash Contract** `1.0.10`, and the optional manager source under `manager/`. Internal `better-exp-*` IDs and `BetterExperience.*` runtime filenames remain unchanged for protocol and profile compatibility. The following components are intentionally withheld from this public repository:
 
 - `better-exp-persistent-buffs` and `better-exp-infinite-weapon-buffs`: derived from `imCioco/EldenRing-Modding`, which currently provides no LICENSE file; no source or binaries are redistributed without permission or an independent rewrite.
 - `better-exp-cameo-intel`: withheld until a clean, game-data-free tool and patch workflow is ready.
@@ -61,7 +61,7 @@ me3.exe launch --profile "<base-profile.me3>" ^
 Original code not covered by upstream licenses is provided under the MIT License in [LICENSE](LICENSE). Upstream licenses, copyright notices, and per-component third-party notices are preserved in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and component directories:
 
 - Spirit Ash Contract: based on ArialSenki/Multiple Spirit Ashes (MIT OR Apache-2.0).
-- Boss Reinforcements / Spirit Ash Attraction / Boss Priority Plans: based on ArialSenki/NpcSpawner (MIT OR Apache-2.0), with Smithbox and `fromsoftware-rs` notices.
+- Worse Experience: Boss Reinforcements / Boss Priority Plans / Spirit Ash Attraction: based on ArialSenki/NpcSpawner (MIT OR Apache-2.0), with Smithbox and `fromsoftware-rs` notices.
 - Enemy Health Balance: Boss rule and `NpcParam.hp` approach informed by ArialSenki/NativeTweaks (MIT), with `fromsoftware-rs` notices.
 
 See [docs/installation-me3.md](docs/installation-me3.md), [docs/compatibility.md](docs/compatibility.md), and [AI_DISCLOSURE.md](AI_DISCLOSURE.md).

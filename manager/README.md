@@ -2,6 +2,8 @@
 
 这是基于 `me3` 的《艾尔登法环》离线模组管理器工程底座，面向希望逐步扩展功能、而不是一次写完整个程序的开发方式。
 
+**运行前提：**管理器依赖用户自行安装并可用的 `me3` 0.13.0 及其 `.me3` profile，不包含 `me3.exe`，也不替代 me3 的加载链。当前仅发布源码，需要 Windows x64、Python 3.12+ 与 `uv`；桌面界面还依赖 PySide6，首次启动前先执行 `uv sync --extra gui`。
+
 当前包含：
 
 - 稳定的工程目录和 Python 3.12 环境配置。
@@ -38,7 +40,7 @@
 
 ## 快速开始
 
-在仓库根目录下的 `manager` 目录执行：
+先安装 `me3` 0.13.0、Python 3.12+ 与 `uv`，并在 `config/manager.toml` 中填写本机 `me3.exe`、profile 目录、游戏目录等路径。然后在仓库根目录下的 `manager` 目录执行：
 
 ```powershell
 uv sync --extra dev --extra gui

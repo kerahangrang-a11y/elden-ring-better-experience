@@ -2,9 +2,9 @@
 
 [English README](README.en.md)
 
-“更好的体验 / Better Experience”是一组面向《艾尔登法环》**Convergence（法魂）** 整合包的体验扩展。当前测试基线为 **ELDEN RING 1.17.2（2.7.2.0）+ Convergence 3.x + me3 0.13.0**。部分功能面向 **Seamless Co-op 2.0.3** 的本地/朋友联机环境。
+“更好的体验 / Better Experience”及其中偏挑战向的“更坏的体验 / Worse Experience”是一组面向《艾尔登法环》**Convergence（法魂）** 整合包的体验扩展。当前测试基线为 **ELDEN RING 1.17.2（2.7.2.0）+ Convergence 3.x + me3 0.13.0**。部分功能面向 **Seamless Co-op 2.0.3** 的本地/朋友联机环境。
 
-本仓库包含自研源码、构建脚本、配置模板、协议 v2 发布元数据、文档、管理器源码和可审计的历史发布资产；**不包含游戏本体、原版游戏数据、存档、运行日志、机器配置或第三方未授权代码**。管理器是可选工具，原生 DLL 仍可由标准 me3 profile 加载。
+本仓库包含自研源码、构建脚本、配置模板、协议 v2 发布元数据、文档、管理器源码和可审计的历史发布资产；**不包含游戏本体、原版游戏数据、存档、运行日志、机器配置或第三方未授权代码**。管理器是可选工具，原生 DLL 仍可由标准 me3 profile 加载。**模组管理器依赖用户自行安装的 me3 0.13.0 及其 profile，不内置 `me3.exe`；管理器仅发布源码，需要 Windows x64、Python 3.12+ 与 `uv`。**
 
 ## AI 开发声明
 
@@ -22,9 +22,9 @@
 | 组件 | 当前版本 | 公开内容 |
 |---|---:|---|
 | [Spirit Ash Contract](components/spirit-ash-contract/README.md) | 1.0.10 | 原生 DLL/INI + 源码；基于 ArialSenki/Multiple Spirit Ashes（MIT/Apache） |
-| [Boss Reinforcements](components/boss-reinforcements/README.md) | 1.2.17 | 协议 v2 核心 DLL/INI 与源码；基于 ArialSenki/NpcSpawner（MIT/Apache） |
-| Boss Priority Plans | 1.0.1 | 协议 v2 可选模块 `BetterExperience.BossReinforcements.Plans.ini` |
-| Spirit Ash Attraction | 1.0.13 | 协议 v2 可选模块 `BetterExperience.SpiritAshAttraction.ini` |
+| [更坏的体验：首领动态增援](components/boss-reinforcements/README.md) | 1.2.17 | 协议 v2 核心 DLL/INI 与源码；基于 ArialSenki/NpcSpawner（MIT/Apache） |
+| 更坏的体验：重点首领顺序刷怪方案 | 1.0.1 | 协议 v2 可选模块 `BetterExperience.BossReinforcements.Plans.ini` |
+| 更坏的体验：骨灰随行吸引敌人平衡补丁 | 1.0.13 | 协议 v2 可选模块 `BetterExperience.SpiritAshAttraction.ini` |
 | [ER Mod Manager](manager/README.md) | 0.1.0 | 可选的离线 me3 管理器源码；协议 v2、独立启停、schema 配置、启动入口和备份归档管理 |
 | [Enemy Health Balance](components/enemy-health-balance/README.md) | 1.1.0 | 原生 DLL/INI + 源码；思路参考 ArialSenki/NativeTweaks（MIT） |
 | [Death Runes](components/death-runes/README.md) | 1.0.0 | HKS 模块与 hook 源码；不发布修改后的 Convergence 基础脚本 |
@@ -81,7 +81,7 @@ me3.exe launch --profile "<base-profile.me3>" ^
 ## 上游来源、许可与第三方声明
 
 - **Spirit Ash Contract**：基于 [ArialSenki/Multiple Spirit Ashes](https://github.com/ArialSenki/MultipleSpiritAshes)（MIT OR Apache-2.0；上游项目 1.0.7，本地基于上游提交 `2b76cc3fe18025a957e3c1fce9349b517549d0d0` 的源码继续扩展）。许可证和 third-party notices 保留在 [components/spirit-ash-contract](components/spirit-ash-contract/)。
-- **Boss Reinforcements / Spirit Ash Attraction / Boss Priority Plans**：角色生成、目录和 Boss 处理基于 [ArialSenki/NpcSpawner](https://github.com/ArialSenki/NpcSpawner) 1.2.2-beta（提交 `3fef5f8dc1753a86a67008e7a797d0ec6b08782d`，MIT OR Apache-2.0）；同时保留 Smithbox NpcParam 名称/区域数据与 `fromsoftware-rs`（MIT OR Apache-2.0）声明。详见 [components/boss-reinforcements/THIRD-PARTY-NOTICES.txt](components/boss-reinforcements/THIRD-PARTY-NOTICES.txt)。
+- **更坏的体验：首领动态增援 / 重点首领顺序刷怪方案 / 骨灰随行吸引敌人平衡补丁**：角色生成、目录和 Boss 处理基于 [ArialSenki/NpcSpawner](https://github.com/ArialSenki/NpcSpawner) 1.2.2-beta（提交 `3fef5f8dc1753a86a67008e7a797d0ec6b08782d`，MIT OR Apache-2.0）；同时保留 Smithbox NpcParam 名称/区域数据与 `fromsoftware-rs`（MIT OR Apache-2.0）声明。详见 [components/boss-reinforcements/THIRD-PARTY-NOTICES.txt](components/boss-reinforcements/THIRD-PARTY-NOTICES.txt)。
 - **Enemy Health Balance**：Boss 判定和内存 `NpcParam.hp` 缩放思路参考 [ArialSenki/NativeTweaks](https://github.com/ArialSenki/NativeTweaks) r165（提交 `3b1adc9a10dd63a86f71b19426dd6b13e9aff1cb`，MIT）；保留 `fromsoftware-rs`（MIT OR Apache-2.0）声明。详见 [components/enemy-health-balance/THIRD-PARTY-NOTICES.txt](components/enemy-health-balance/THIRD-PARTY-NOTICES.txt)。
 - **Dominant withheld upstream**：`imCioco/EldenRing-Modding` 的 `PersistentBuffs`/`InfiniteWeaponBuffs` 未包含在本仓库；上游目前无 LICENSE，见 [docs/not-published.md](docs/not-published.md)。
 - **me3** 与 **Seamless Co-op** 是用户自行安装的运行时依赖，本仓库不再分发它们的二进制。

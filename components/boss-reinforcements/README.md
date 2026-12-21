@@ -1,11 +1,12 @@
-# Better Experience: Boss Reinforcements
+# Worse Experience: Boss Reinforcements
 
 Dynamic Boss-fight reinforcements for offline Elden Ring / Convergence
 (`2.7.2.0`).
 
-- **Better Experience version:** `1.2.17`
-- **Companion packages:** `better-exp-boss-priority-plans` (`1.0.1`) and
-  `better-exp-spirit-ash-attraction` (`1.0.13`)
+- **Worse Experience version:** `1.2.17`
+- **Companion packages:** Worse Experience: Boss Priority Plans (`better-exp-boss-priority-plans`,
+  `1.0.1`) and Worse Experience: Spirit Ash Attraction
+  (`better-exp-spirit-ash-attraction`, `1.0.13`)
 - **Upstream:** NpcSpawner 1.2.2-beta (MIT OR Apache-2.0); see
   [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) and [LICENSES](LICENSES/).
 - **AI disclosure:** Code and documentation were substantially assisted by Codex; see
@@ -79,10 +80,10 @@ placeholder support in the general template and per-plan overrides.
 Each strong Boss now carries three targeted lines; override values may separate
 alternates with `|`, and one variant is selected for each appearance.
 
-## Spirit Ash Attraction Balance Patch
+## Worse Experience: Spirit Ash Attraction
 
 The optional `BetterExperience.SpiritAshAttraction.ini` companion is tuned for
-the Better Experience configuration (free, repeatable, persistent, auto-revive
+the Worse Experience configuration (free, repeatable, persistent, auto-revive
 Ash), not vanilla Ash economy. It is a standalone manager patch: removing or
 disabling that INI disables the whole mechanic without changing Ash behavior
 or Boss fights. Both the vanilla Boss flag and the game's live Boss health-bar
@@ -286,11 +287,18 @@ The DLL is written to
 
 Version 1.02 splits the runtime into three manager-controlled packages:
 
-- `better-exp-boss-reinforcements` `v1.2.17`: core runtime DLL and main INI.
-- `better-exp-boss-priority-plans` `v1.0.1`: optional priority plan module. It requires
-  the core package and falls back to the ordinary pool when disabled.
-- `better-exp-spirit-ash-attraction` `v1.0.13`: optional Spirit Ash attraction module.
-  It requires the core package and is fully disabled when turned off.
+- Worse Experience: Boss Reinforcements (`better-exp-boss-reinforcements`) `v1.2.17`:
+  core runtime DLL and main INI.
+- Worse Experience: Boss Priority Plans (`better-exp-boss-priority-plans`) `v1.0.1`:
+  optional priority plan module. It requires the core package and falls back to the
+  ordinary pool when disabled.
+- Worse Experience: Spirit Ash Attraction (`better-exp-spirit-ash-attraction`) `v1.0.13`:
+  optional Spirit Ash attraction module. It requires the core package and is fully
+  disabled when turned off.
+
+The public series and archive names use “更坏的体验 / Worse Experience”; the
+`better-exp-*` internal IDs and `BetterExperience.*` runtime filenames remain
+unchanged for protocol v2 and existing me3 profile compatibility.
 
 Each package carries its own `plugin.json`, declarative config schema, and every INI
 setting exposed by the manager. The manager writes the effective state to
