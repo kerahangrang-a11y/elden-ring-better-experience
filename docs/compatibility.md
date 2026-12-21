@@ -23,17 +23,19 @@ Other game, Convergence, me3, or operating-system versions are untested. A game 
 - Add Better Experience native entries on top of an existing Convergence profile; use your own single-player or test profile first.
 - Do not load two native plugins that claim the same hook or function unless their compatibility is documented.
 - Do not place original-game `regulation.bin` files in the repository or overwrite the root `Game/regulation.bin`; script/Param overlays must be built against the user's own files and tested in isolation.
-- `BetterExperience.BossReinforcements.Plans.ini` and `BetterExperience.SpiritAshAttraction.ini` are optional companion files for `BetterExperience.BossReinforcements.dll`; keep them in the same directory.
+- `BetterExperience.BossReinforcements.Plans.ini` and `BetterExperience.SpiritAshAttraction.ini` belong to independent protocol v2 packages. In plain me3 mode, keep them next to `BetterExperience.BossReinforcements.dll`; the manager can enable or disable either module independently.
+- Protocol v2 packages validate `mod/plugins/activation.json` when present. Missing snapshots preserve legacy behavior; malformed, unknown-version, or mismatched snapshots fail closed. The optional manager rebuilds the snapshot from the effective package state.
 - Legacy HKS source modules (Great Rune Lantern, Keep Statuses, Death Runes, Bolus Status Rework) depend on the user's local Convergence script layout and are provided without modified base scripts.
 
 ## Current Public Component Versions
 
 | Component | Version | Distribution |
 |---|---:|---|
-| Spirit Ash Contract | 1.0.9 | Source + native release |
-| Boss Reinforcements | 1.2.13 | Source + native release |
-| Boss Priority Plans | 1.0.0 | Config source + release asset |
-| Spirit Ash Attraction | 1.0.12 | Config source + release asset |
+| Spirit Ash Contract | 1.0.10 | Source + native release |
+| Boss Reinforcements | 1.2.17 | Protocol v2 source + native release |
+| Boss Priority Plans | 1.0.1 | Protocol v2 config/module release |
+| Spirit Ash Attraction | 1.0.13 | Protocol v2 config/module release |
+| ER Mod Manager | 0.1.0 | Optional source under `manager/` |
 | Enemy Health Balance | 1.1.0 | Source + native release |
 | Death Runes | 1.0.0 | Source-only HKS module/hook |
 | Great Rune Lantern | 1.0.0 | Source-only legacy HKS module/hook |

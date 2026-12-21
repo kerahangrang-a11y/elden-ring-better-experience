@@ -33,8 +33,13 @@ Original HKS modules and hook snippets are kept under `components/` where approp
 
 The public repository and release assets do not include:
 
+- `manager/config/manager.toml`, `manager/MODLOG.md`, install ledgers, activation snapshots, generated profiles, launch-entry registrations, or manager audit logs;
+- `install-backups`, plugin-file snapshots, `输入归档Incomed`, `Archives备份`, or local storage catalogs;
+- Python `.venv` directories, caches, build output, or private workspace verification tools;
 - game executables, original game archives, unpacked game data, or original saves;
 - logs containing local paths, character names, or private state;
 - screenshots from private test sessions;
 - API keys, OAuth tokens, cookies, `.env` files, or account credentials;
 - personal absolute paths or `.git` history from the private development workspace.
+
+The public `manager/config/manager.example.toml` contains placeholder paths only. Users must create their own local configuration and keep runtime data outside the repository.

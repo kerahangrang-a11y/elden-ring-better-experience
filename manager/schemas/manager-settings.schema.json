@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.er-mod-manager/schemas/manager-settings.schema.json",
+  "title": "ER Mod Manager machine settings",
+  "description": "Machine-specific paths and safety switches. This file is never committed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "paths", "launch", "retention", "git"],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "paths": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspace_dir",
+        "game_dir",
+        "game_exe",
+        "me3_exe",
+        "me3_profiles_dir",
+        "mod_library_dir",
+        "runtime_dir",
+        "generated_profiles_dir",
+        "logs_dir",
+        "save_source_dir",
+        "save_backup_dir"
+      ],
+      "properties": {
+        "workspace_dir": {
+          "$ref": "#/$defs/path"
+        },
+        "game_dir": {
+          "$ref": "#/$defs/path"
+        },
+        "game_exe": {
+          "$ref": "#/$defs/path"
+        },
+        "me3_exe": {
+          "$ref": "#/$defs/path"
+        },
+        "me3_profiles_dir": {
+          "$ref": "#/$defs/path"
+        },
+        "mod_library_dir": {
+          "$ref": "#/$defs/path"
+        },
+        "runtime_dir": {
+          "$ref": "#/$defs/path"
+        },
+        "generated_profiles_dir": {
+          "$ref": "#/$defs/path"
+        },
+        "logs_dir": {
+          "$ref": "#/$defs/path"
+        },
+        "save_source_dir": {
+          "$ref": "#/$defs/path"
+        },
+        "save_backup_dir": {
+          "$ref": "#/$defs/path"
+        }
+      }
+    },
+    "launch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "offline_only",
+        "snapshot_before_launch",
+        "snapshot_after_clean_exit"
+      ],
+      "properties": {
+        "offline_only": {
+          "const": true
+        },
+        "snapshot_before_launch": {
+          "type": "boolean"
+        },
+        "snapshot_after_clean_exit": {
+          "type": "boolean"
+        }
+      }
+    },
+    "retention": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "auto_snapshots_keep",
+        "manual_snapshots_keep",
+        "never_delete_crash_preserved"
+      ],
+      "properties": {
+        "auto_snapshots_keep": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "manual_snapshots_keep": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000,
+          "description": "0 means keep all manual snapshots."
+        },
+        "never_delete_crash_preserved": {
+          "const": true
+        }
+      }
+    },
+    "git": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "manual_commit_only"],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "manual_commit_only": {
+          "const": true
+        },
+        "manager_repo_dir": {
+          "$ref": "#/$defs/path"
+        },
+        "environment_repo_dir": {
+          "$ref": "#/$defs/path"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    }
+  }
+}

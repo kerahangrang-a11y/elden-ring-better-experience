@@ -31,9 +31,16 @@ FORBIDDEN_DIRS = {
     ".git",
     "target",
     "obj",
+    "build",
     "out",
+    "dist",
     "%localappdata%",
     "__pycache__",
+    ".venv",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".mypy_cache",
+    "release-staging",
 }
 TEXT_SUFFIXES = {
     ".md",
@@ -63,7 +70,26 @@ REQUIRED_FILES = [
     "profile-snippet.me3",
     "start-better-experience.cmd",
     "manifest/bundle-v0.98.0.json",
+    "manifest/bundle-v1.02.0.json",
+    "manager/.gitignore",
+    "manager/README.md",
+    "manager/pyproject.toml",
+    "manager/config/manager.example.toml",
+    "manager/docs/architecture.md",
+    "manager/docs/data-protocols.md",
+    "manager/schemas/plugin-manifest.schema.json",
+    "manager/schemas/plugin-config.schema.json",
+    "manager/src/er_mod_manager/cli.py",
+    "manager/src/er_mod_manager/services/activations.py",
+    "manager/src/er_mod_manager/ui/app.py",
+    "manager/启动管理器.cmd",
 ]
+
+FORBIDDEN_RELATIVE_PATHS = {
+    "manager/config/manager.toml",
+    "manager/MODLOG.md",
+    "manager/tools/verify_all_packs.py",
+}
 
 SECRET_PATTERNS = [
     re.compile(r"oc_sk_[A-Za-z0-9_]{16,}"),
@@ -74,8 +100,23 @@ SECRET_PATTERNS = [
 ]
 PERSONAL_PATH_PATTERNS = [
     re.compile(r"[Dd]:[\\/]convergence modding"),
+    re.compile(r"[Dd]:[\\/]convergence1\.0"),
     re.compile(r"[Cc]:[\\/]Users[\\/]空想家"),
+    re.compile(r"76561199483879698"),
+    re.compile(r"\b(?:BYDBoy|RUNBoy)\b", re.IGNORECASE),
 ]
+
+
+def read_json_object(path: Path, errors: list[str]) -> dict[str, object] | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        errors.append(f"invalid JSON file {path.relative_to(ROOT)}: {exc}")
+        return None
+    if not isinstance(data, dict):
+        errors.append(f"JSON root is not an object: {path.relative_to(ROOT)}")
+        return None
+    return data
 
 
 def fail(message: str) -> None:
@@ -103,6 +144,8 @@ def main() -> int:
         total_bytes += path.stat().st_size
         if any(part.lower() in FORBIDDEN_DIRS for part in relative.parts[:-1]):
             errors.append(f"forbidden generated directory in repository: {relative}")
+        if relative.as_posix() in FORBIDDEN_RELATIVE_PATHS:
+            errors.append(f"forbidden private/local manager file: {relative}")
         suffix = path.suffix.lower()
         if suffix in FORBIDDEN_SUFFIXES:
             errors.append(f"forbidden runtime/game/binary artifact: {relative}")
@@ -123,16 +166,78 @@ def main() -> int:
                 if pattern.search(text):
                     errors.append(f"hardcoded personal path: {relative}")
 
-    manifest_path = ROOT / "manifest" / "bundle-v0.98.0.json"
-    if manifest_path.is_file():
-        try:
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    historical_manifest_path = ROOT / "manifest" / "bundle-v0.98.0.json"
+    if historical_manifest_path.is_file():
+        manifest = read_json_object(historical_manifest_path, errors)
+        if manifest is not None:
             if manifest.get("bundle_version") != "0.98.0":
-                errors.append("manifest bundle_version is not 0.98.0")
+                errors.append("historical manifest bundle_version is not 0.98.0")
             if manifest.get("distribution", {}).get("custom_mod_manager_required") is not False:
-                errors.append("manifest must state that no custom mod manager is required")
-        except json.JSONDecodeError as exc:
-            errors.append(f"manifest JSON is invalid: {exc}")
+                errors.append("historical manifest must state that no custom mod manager is required")
+
+    current_manifest_path = ROOT / "manifest" / "bundle-v1.02.0.json"
+    if current_manifest_path.is_file():
+        manifest = read_json_object(current_manifest_path, errors)
+        if manifest is not None:
+            if manifest.get("bundle_version") != "1.02.0":
+                errors.append("current manifest bundle_version is not 1.02.0")
+            if manifest.get("distribution", {}).get("custom_mod_manager_required") is not False:
+                errors.append("current manifest must state that no custom mod manager is required")
+
+            manager = manifest.get("optional_manager")
+            if not isinstance(manager, dict):
+                errors.append("current manifest is missing optional_manager metadata")
+            else:
+                if manager.get("included") is not True:
+                    errors.append("optional manager must be marked as included")
+                if manager.get("source_path") != "manager/":
+                    errors.append("optional manager source_path must be manager/")
+                if manager.get("version") != "0.1.0":
+                    errors.append("optional manager version must be 0.1.0")
+                if manager.get("source_only") is not True:
+                    errors.append("optional manager must be marked source_only")
+                if manager.get("runtime_dependency") is not False:
+                    errors.append("optional manager must not be a runtime dependency")
+
+            components = manifest.get("components")
+            if not isinstance(components, list):
+                errors.append("current manifest components must be a list")
+            else:
+                component_versions = {
+                    item.get("id"): item.get("version")
+                    for item in components
+                    if isinstance(item, dict)
+                }
+                expected_versions = {
+                    "better-exp-spirit-ash-contract": "1.0.10",
+                    "better-exp-boss-reinforcements": "1.2.17",
+                    "better-exp-boss-priority-plans": "1.0.1",
+                    "better-exp-spirit-ash-attraction": "1.0.13",
+                    "better-exp-enemy-health-balance": "1.1.0",
+                }
+                for component_id, expected_version in expected_versions.items():
+                    if component_versions.get(component_id) != expected_version:
+                        errors.append(
+                            f"current manifest version mismatch for {component_id}: "
+                            f"expected {expected_version}"
+                        )
+
+            main_release = manifest.get("main_release")
+            assets = main_release.get("assets") if isinstance(main_release, dict) else None
+            if not isinstance(assets, list):
+                errors.append("current manifest main_release.assets must be a list")
+            else:
+                expected_assets = {
+                    "更坏的体验-首领动态增援-v1.2.17.zip",
+                    "更坏的体验-重点首领顺序刷怪方案-v1.0.1.zip",
+                    "更坏的体验-骨灰随行吸引敌人平衡补丁-v1.0.13.zip",
+                    "BetterExperience-SpiritAshContract-v1.0.10.zip",
+                    "package-index.json",
+                    "SHA256SUMS.txt",
+                }
+                missing_assets = sorted(expected_assets - set(assets))
+                if missing_assets:
+                    errors.append(f"current manifest is missing release assets: {missing_assets}")
 
     readme = ROOT / "README.md"
     if readme.is_file() and "Codex" not in readme.read_text(encoding="utf-8"):

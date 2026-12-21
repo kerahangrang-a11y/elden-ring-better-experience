@@ -1,0 +1,31 @@
+schema_version = 1
+
+[mod]
+id = "example-logger"
+name = "示例日志插件"
+version = "0.1.0"
+description = "用于验证管理器、me3 和日志链路的最小插件示例。"
+authors = ["ER Mod Manager Example"]
+license = "MIT"
+game_versions = ["*"]
+tags = ["example", "diagnostics"]
+
+[[packages]]
+id = "example-payload"
+path = "payload"
+optional = false
+
+[[natives]]
+id = "example-logger-dll"
+path = "dll/example_logger.dll"
+load_early = false
+optional = false
+
+[[dependencies]]
+id = "base-convergence"
+min_version = "0.1.0"
+optional = false
+
+[[conflicts]]
+id = "legacy-logger"
+reason = "与旧日志插件使用同一组 Hook"

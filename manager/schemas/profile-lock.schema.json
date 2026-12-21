@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.er-mod-manager/schemas/profile-lock.schema.json",
+  "title": "ER Mod Manager resolved profile lock",
+  "description": "Deterministic resolved inputs used to generate one me3 profile. It contains no machine-specific paths.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "generator",
+    "profile_id",
+    "desired_state_sha256",
+    "save_profile_id",
+    "game",
+    "me3",
+    "resolved_mods",
+    "generated_profile",
+    "warnings"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "generator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "$ref": "#/$defs/semver"
+        }
+      }
+    },
+    "profile_id": {
+      "$ref": "#/$defs/id"
+    },
+    "desired_state_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "save_profile_id": {
+      "$ref": "#/$defs/id"
+    },
+    "game": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "exe_sha256"],
+      "properties": {
+        "id": {
+          "const": "eldenring"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "exe_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "me3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "exe_sha256"],
+      "properties": {
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "exe_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "resolved_mods": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "version", "manifest_sha256", "order", "packages", "natives"],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "version": {
+            "$ref": "#/$defs/semver"
+          },
+          "manifest_sha256": {
+            "$ref": "#/$defs/sha256"
+          },
+          "order": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "path", "optional"],
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/id"
+                },
+                "path": {
+                  "$ref": "#/$defs/relative_path"
+                },
+                "optional": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "natives": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "path", "load_early", "optional"],
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/id"
+                },
+                "path": {
+                  "$ref": "#/$defs/relative_path"
+                },
+                "load_early": {
+                  "type": "boolean"
+                },
+                "optional": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "generated_profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file_name", "sha256"],
+      "properties": {
+        "file_name": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^/\\\\]+$"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "message"],
+        "properties": {
+          "code": {
+            "$ref": "#/$defs/id"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mod_id": {
+            "$ref": "#/$defs/id"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"
+    },
+    "semver": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"
+    },
+    "relative_path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 260
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

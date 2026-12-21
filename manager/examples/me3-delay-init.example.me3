@@ -1,0 +1,9 @@
+profileVersion = "v1"
+
+[[supports]]
+game = "eldenring"
+
+[[natives]]
+path = "../不存在用于解析校验.dll"
+optional = true
+initializer = { delay = { ms = 15000 } }

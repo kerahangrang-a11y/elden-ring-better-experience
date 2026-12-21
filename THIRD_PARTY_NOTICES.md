@@ -7,6 +7,7 @@ The original Better Experience code is provided under the repository-level MIT L
 - Upstream: [ArialSenki/Multiple Spirit Ashes](https://github.com/ArialSenki/MultipleSpiritAshes)
 - License: MIT OR Apache-2.0
 - Local baseline: derived from the upstream source snapshot associated with commit `2b76cc3fe18025a957e3c1fce9349b517549d0d0`; upstream project version at time of audit: 1.0.7.
+- Public release status: the `v1.02.0` release asset is aligned with local version `1.0.10`.
 - Local changes are maintained in [components/spirit-ash-contract](components/spirit-ash-contract/).
 - Preserved files: [LICENSE-MIT](components/spirit-ash-contract/LICENSE-MIT), [LICENSE-APACHE](components/spirit-ash-contract/LICENSE-APACHE), and [THIRD-PARTY-NOTICES.txt](components/spirit-ash-contract/THIRD-PARTY-NOTICES.txt).
 
@@ -21,6 +22,13 @@ The original Better Experience code is provided under the repository-level MIT L
 
 - The Boss classification rule and in-memory `NpcParam.hp` scaling approach were informed by [ArialSenki/NativeTweaks](https://github.com/ArialSenki/NativeTweaks) r165, commit `3b1adc9a10dd63a86f71b19426dd6b13e9aff1cb`, licensed under MIT.
 - `fromsoftware-rs` is vendored under MIT OR Apache-2.0.
+
+## Optional Mod Manager
+
+- The optional manager source under `manager/` is original Better Experience code and follows the repository-level MIT License.
+- Runtime Python dependencies declared in `manager/pyproject.toml` include `jsonschema`, `tomli-w`, `PySide6-Essentials`, and `python-lucide`. They are installed from package indexes and are not vendored in this repository.
+- Development dependencies such as `pytest` and `ruff` are likewise declared but not vendored.
+- No local manager configuration, install ledger, activation snapshot, log, archive, backup, or save data is published.
 - Full notices and license texts: [components/enemy-health-balance/THIRD-PARTY-NOTICES.txt](components/enemy-health-balance/THIRD-PARTY-NOTICES.txt) and [components/enemy-health-balance/LICENSES](components/enemy-health-balance/LICENSES).
 
 ## Withheld Upstream Components

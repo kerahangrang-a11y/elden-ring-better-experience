@@ -1,0 +1,33 @@
+{
+  "kind": "plugin-manifest",
+  "schema_version": 2,
+  "id": "better-exp-spirit-ash-attraction",
+  "name": "更坏的体验：骨灰随行吸引敌人平衡补丁",
+  "version": "1.0.13",
+  "description": "在骨灰随行时按区域强度与玩家进度触发风险平衡遭遇战，并由模组管理器协议 v2 独立启停。",
+  "activation": {
+    "kind": "module",
+    "id": "better-exp-spirit-ash-attraction",
+    "requires_core": "better-exp-boss-reinforcements"
+  },
+  "config_files": [
+    {
+      "id": "main",
+      "name": "骨灰随行吸引配置",
+      "path": "dll/BetterExperience.SpiritAshAttraction.ini",
+      "format": "ini-key-value",
+      "schema_path": "plugins/better-exp-spirit-ash-attraction/config.schema.json",
+      "required": true
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "better-exp-boss-reinforcements",
+      "min_version": "1.2.17",
+      "optional": false
+    }
+  ],
+  "capabilities": [
+    "encounter.spirit-ash-attraction"
+  ]
+}

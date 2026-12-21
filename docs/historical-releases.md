@@ -1,8 +1,21 @@
 # Historical Releases
 
-Historical packages are binary snapshots for compatibility rollback and comparison. They are not a complete source history, may not support the current game/Convergence/me3 baseline, and may contain bugs fixed in later versions. Prefer `v0.98.0` unless you specifically need an older milestone.
+Historical packages are binary snapshots for compatibility rollback and comparison. They are not a complete source history, may not support the current game/Convergence/me3 baseline, and may contain bugs fixed in later versions. Prefer `v1.02.0` unless you specifically need an older milestone.
 
-## Main Release: `v0.98.0`
+## Main Release: `v1.02.0`
+
+Release assets:
+
+- `更坏的体验-首领动态增援-v1.2.17.zip`
+- `更坏的体验-重点首领顺序刷怪方案-v1.0.1.zip`
+- `更坏的体验-骨灰随行吸引敌人平衡补丁-v1.0.13.zip`
+- `BetterExperience-SpiritAshContract-v1.0.10.zip`
+- `package-index.json`
+- `SHA256SUMS.txt`
+
+The three Chinese-named archives are protocol v2 manager packages. Each includes its own `plugin.json`, `config.schema.json`, and effective INI/DLL files; the manager can install, enable, disable, configure, and remove the packages independently. The package index records per-file and per-archive SHA-256 hashes. `SpiritAshContract` `1.0.10` is included to align the public binary asset with the source version already published in the repository.
+
+## Historical Stable Release: `v0.98.0`
 
 Releases assets:
 
@@ -14,7 +27,7 @@ Releases assets:
 - `BetterExperience-EnemyHealthBalance-v1.1.0.zip`
 - `SHA256SUMS.txt`
 
-The `Boss Reinforcements` release contains `BetterExperience.BossReinforcements.dll`, its base INI, and the companion `BetterExperience.BossReinforcements.Plans.ini` / `BetterExperience.SpiritAshAttraction.ini` files. Individual config assets are also provided for users who manage those options separately.
+The `Boss Reinforcements` historical release contains `BetterExperience.BossReinforcements.dll`, its base INI, and the companion `BetterExperience.BossReinforcements.Plans.ini` / `BetterExperience.SpiritAshAttraction.ini` files. Individual config assets are also provided for users who manage those options separately.
 
 ## Historical Release: `v0.98.0-history`
 

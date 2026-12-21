@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-16T12:00:00Z",
+  "generator": {
+    "name": "er-mod-manager",
+    "version": "0.1.0"
+  },
+  "profile_id": "convergence-main",
+  "desired_state_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "save_profile_id": "convergence",
+  "game": {
+    "id": "eldenring",
+    "version": "example-game-version",
+    "exe_sha256": "1111111111111111111111111111111111111111111111111111111111111111"
+  },
+  "me3": {
+    "version": "example-me3-version",
+    "exe_sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+  },
+  "resolved_mods": [
+    {
+      "id": "example-logger",
+      "version": "0.1.0",
+      "manifest_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "order": 10,
+      "packages": [
+        {
+          "id": "example-payload",
+          "path": "payload",
+          "optional": false
+        }
+      ],
+      "natives": [
+        {
+          "id": "example-logger-dll",
+          "path": "dll/example_logger.dll",
+          "load_early": false,
+          "optional": false
+        }
+      ]
+    }
+  ],
+  "generated_profile": {
+    "file_name": "convergence-main.me3",
+    "sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+  },
+  "warnings": []
+}

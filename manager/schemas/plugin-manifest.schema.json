@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local.er-mod-manager/schemas/plugin-manifest.schema.json",
+  "title": "ER Mod Manager plugin manifest v2",
+  "description": "Package-owned plugin metadata consumed by the manager. It declares activation ownership and configuration documents without machine-specific paths.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "schema_version",
+    "id",
+    "name",
+    "version",
+    "description",
+    "activation"
+  ],
+  "properties": {
+    "kind": {
+      "const": "plugin-manifest"
+    },
+    "schema_version": {
+      "const": 2
+    },
+    "id": {
+      "$ref": "#/$defs/id"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "version": {
+      "$ref": "#/$defs/semver"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "activation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["core", "module"]
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "requires_core": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "optional"],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/mod_relative_path"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "load_early": {
+          "type": "boolean"
+        },
+        "initializer_function": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$"
+        }
+      }
+    },
+    "config_files": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "path", "format", "schema_path"],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "path": {
+            "$ref": "#/$defs/mod_relative_path"
+          },
+          "format": {
+            "const": "ini-key-value"
+          },
+          "schema_path": {
+            "$ref": "#/$defs/mod_relative_path"
+          },
+          "required": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "optional"],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "min_version": {
+            "$ref": "#/$defs/semver"
+          },
+          "optional": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"
+    },
+    "semver": {
+      "type": "string",
+      "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"
+    },
+    "mod_relative_path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 260,
+      "pattern": "^(?:[A-Za-z0-9._ -]+/)*[A-Za-z0-9._ -]+$"
+    }
+  }
+}

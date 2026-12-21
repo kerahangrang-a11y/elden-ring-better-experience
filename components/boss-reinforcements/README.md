@@ -3,13 +3,13 @@
 Dynamic Boss-fight reinforcements for offline Elden Ring / Convergence
 (`2.7.2.0`).
 
-**Better Experience version:** `1.2.13`  
-**Companion configs:** `BetterExperience.BossReinforcements.Plans.ini` (`1.0.0`) and
-`BetterExperience.SpiritAshAttraction.ini` (`1.0.12`)  
-**Upstream:** NpcSpawner 1.2.2-beta (MIT OR Apache-2.0); see
-[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) and [LICENSES](LICENSES/).  
-**AI disclosure:** Code and documentation were substantially assisted by Codex; see the
-[repository AI disclosure](../../AI_DISCLOSURE.md). Offline use only; back up saves.
+- **Better Experience version:** `1.2.17`
+- **Companion packages:** `better-exp-boss-priority-plans` (`1.0.1`) and
+  `better-exp-spirit-ash-attraction` (`1.0.13`)
+- **Upstream:** NpcSpawner 1.2.2-beta (MIT OR Apache-2.0); see
+  [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) and [LICENSES](LICENSES/).
+- **AI disclosure:** Code and documentation were substantially assisted by Codex; see
+  the [repository AI disclosure](../../AI_DISCLOSURE.md). Offline use only; back up saves.
 
 ## Core Behavior
 
@@ -33,7 +33,7 @@ Dynamic Boss-fight reinforcements for offline Elden Ring / Convergence
 ## Priority Boss Scripts
 
 `BetterExperience.BossReinforcements.Plans.ini` is delivered as an independent
-optional companion and contains three ordered schemes (`SchemeA`, `SchemeB`,
+toggleable patch and contains three ordered schemes (`SchemeA`, `SchemeB`,
 `SchemeC`) for Malenia and Starscourge Radahn. A random scheme is selected per
 fight, then rotates across the schemes on revival. Disabling that patch removes
 the plans file and automatically falls back to the generic reinforcement pool.
@@ -83,8 +83,8 @@ alternates with `|`, and one variant is selected for each appearance.
 
 The optional `BetterExperience.SpiritAshAttraction.ini` companion is tuned for
 the Better Experience configuration (free, repeatable, persistent, auto-revive
-Ash), not vanilla Ash economy. It is a standalone optional companion: removing
-or renaming that INI disables the whole mechanic without changing Ash behavior
+Ash), not vanilla Ash economy. It is a standalone manager patch: removing or
+disabling that INI disables the whole mechanic without changing Ash behavior
 or Boss fights. Both the vanilla Boss flag and the game's live Boss health-bar
 handles suppress attraction rolls and clear an already queued attraction wave,
 so the balance patch never shares its prompt or enemies with a Boss encounter.
@@ -239,6 +239,27 @@ units build the next ordinary assault roll until the player fully annihilates an
 event; killed enemies build cameo odds, player death removes part of that cameo
 buildup, and the next generated cameo clears the remainder.
 
+Version `1.2.14` keeps boss-class rows out of ordinary squad and elite candidate
+pools. Previously a local/global fallback could place a full boss row such as
+`Godskin Noble (Unscaled)` into a normal squad slot; boss-class units are now
+reserved for the MiniBoss role.
+
+Version `1.2.15` hardens the native prompt and afterimage reward paths. Modal
+prompts now verify that the generic dialog actually opened, fall back to a
+non-blocking notification after a short visibility grace period, and force-close
+an overlong dialog; notification delivery tries the HUD system-announcement
+channel before raw blinking-message fields. Defeating an afterimage now checks
+each configured SpEffect independently, refreshes effects that are about to
+expire, keeps active effects, applies maintenance every 750 ms, and targets only
+the local player's summoned Ashes.
+
+Version `1.2.16` tightens custom-Boss identification. Target lock alone no longer
+qualifies an ordinary high-HP enemy as a Boss, so locking a field mob cannot
+bypass the separate open-world attraction roll. Lock still ranks eligible Boss
+candidates; first detection requires a native Boss bar or flag, an active Boss
+ID, a Boss/team 7 marker above `FallbackBossMinHp`, or an explicit scripted-Boss
+override.
+
 Every option in `BetterExperience.BossReinforcements.ini` includes its value
 range and practical difficulty meaning. The most important tunables are
 `MaxFieldUnits`, the three spawn delay values, the three cameo/corruption
@@ -260,3 +281,37 @@ build.cmd
 
 The DLL is written to
 `%LOCALAPPDATA%\BetterExperience-BossReinforcements-build\x86_64-pc-windows-msvc\release\better_experience_boss_reinforcements.dll`.
+
+## Mod Manager Protocol v2 Packages
+
+Version 1.02 splits the runtime into three manager-controlled packages:
+
+- `better-exp-boss-reinforcements` `v1.2.17`: core runtime DLL and main INI.
+- `better-exp-boss-priority-plans` `v1.0.1`: optional priority plan module. It requires
+  the core package and falls back to the ordinary pool when disabled.
+- `better-exp-spirit-ash-attraction` `v1.0.13`: optional Spirit Ash attraction module.
+  It requires the core package and is fully disabled when turned off.
+
+Each package carries its own `plugin.json`, declarative config schema, and every INI
+setting exposed by the manager. The manager writes the effective state to
+`Game/mod/plugins/activation.json`; malformed protocol v2 snapshots fail closed, while
+legacy packages without a snapshot keep compatibility mode.
+
+Build the release DLL, then create deterministic UTF-8 ZIP packages:
+
+```cmd
+uv run --project "..\..\manager" python packaging\build_packages.py --force
+```
+
+Packages are written to the repository-adjacent `release-staging\1.02` directory by
+default, together with `package-index.json` and SHA-256 hashes. Use `--output-dir`
+to choose another directory outside the source tree. Packaging always reads the
+repository's current tuned INI files so existing user settings are not replaced by
+templates.
+
+Run the public repository and manager regression checks from the repository root:
+
+```cmd
+python scripts\validate_repo.py
+uv run --project manager --extra dev pytest
+```

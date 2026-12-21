@@ -1,0 +1,29 @@
+schema_version = 1
+
+[paths]
+workspace_dir = "C:/Path/To/Convergence"
+game_dir = "C:/Path/To/Convergence/Game"
+game_exe = "C:/Path/To/Convergence/Game/eldenring.exe"
+me3_exe = "C:/Path/To/Convergence/Game/me3/Windows/me3.exe"
+me3_profiles_dir = "C:/Path/To/Convergence/Game/me3"
+mod_library_dir = "C:/Path/To/Convergence/ModManagerData/library"
+runtime_dir = "C:/Path/To/Convergence/ModManagerData/runtime"
+generated_profiles_dir = "C:/Path/To/Convergence/ModManagerData/profiles/generated"
+logs_dir = "C:/Path/To/Convergence/ModManagerData/logs"
+save_source_dir = "C:/Users/YourName/AppData/Roaming/EldenRing/76561198000000000"
+save_backup_dir = "C:/Path/To/ERBackups/saves"
+
+[launch]
+offline_only = true
+snapshot_before_launch = true
+snapshot_after_clean_exit = true
+
+[retention]
+auto_snapshots_keep = 20
+manual_snapshots_keep = 0
+never_delete_crash_preserved = true
+
+[git]
+enabled = true
+manual_commit_only = true
+manager_repo_dir = "C:/Path/To/Convergence/ModManager"

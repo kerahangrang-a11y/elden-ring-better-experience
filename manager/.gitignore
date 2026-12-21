@@ -1,0 +1,22 @@
+# Python build and cache files
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+build/
+dist/
+*.egg-info/
+
+# Local machine configuration and runtime data
+config/manager.toml
+data/
+logs/
+*.log
+
+# Editor and OS files
+.idea/
+.vs/
+Thumbs.db
+.DS_Store
