@@ -31,7 +31,7 @@ class Utf8ZipInfo(zipfile.ZipInfo):
 @dataclass(frozen=True)
 class PackageSpec:
     package_id: str
-    title: str
+    asset_stem: str
     config_sources: tuple[tuple[str, Path], ...]
     requires_dll: bool = False
 
@@ -39,7 +39,7 @@ class PackageSpec:
 PACKAGE_SPECS = (
     PackageSpec(
         package_id="better-exp-boss-reinforcements",
-        title="更坏的体验-首领动态增援",
+        asset_stem="BetterExperience-BossReinforcements",
         config_sources=(
             (
                 "dll/BetterExperience.BossReinforcements.ini",
@@ -50,7 +50,7 @@ PACKAGE_SPECS = (
     ),
     PackageSpec(
         package_id="better-exp-boss-priority-plans",
-        title="更坏的体验-重点首领顺序刷怪方案",
+        asset_stem="BetterExperience-BossPriorityPlans",
         config_sources=(
             (
                 "dll/BetterExperience.BossReinforcements.Plans.ini",
@@ -60,7 +60,7 @@ PACKAGE_SPECS = (
     ),
     PackageSpec(
         package_id="better-exp-spirit-ash-attraction",
-        title="更坏的体验-骨灰随行吸引敌人平衡补丁",
+        asset_stem="BetterExperience-SpiritAshAttraction",
         config_sources=(
             (
                 "dll/BetterExperience.SpiritAshAttraction.ini",
@@ -186,7 +186,7 @@ def package_all(output_dir: Path, dll_path: Path, force: bool) -> dict[str, Any]
             raise ValueError(
                 f"core manifest 版本 {version} 与 Cargo.toml 版本 {cargo_version()} 不一致"
             )
-        destination = output_dir / f"{spec.title}-v{version}.zip"
+        destination = output_dir / f"{spec.asset_stem}-v{version}.zip"
         if destination.exists() and not force:
             raise FileExistsError(f"目标包已存在，使用 --force 覆盖：{destination}")
         planned.append((destination, entries, package))
