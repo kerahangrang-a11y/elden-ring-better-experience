@@ -228,9 +228,9 @@ def main() -> int:
                 errors.append("current manifest main_release.assets must be a list")
             else:
                 expected_assets = {
-                    "更坏的体验-首领动态增援-v1.2.17.zip",
-                    "更坏的体验-重点首领顺序刷怪方案-v1.0.1.zip",
-                    "更坏的体验-骨灰随行吸引敌人平衡补丁-v1.0.13.zip",
+                    "BetterExperience-BossReinforcements-v1.2.17.zip",
+                    "BetterExperience-BossPriorityPlans-v1.0.1.zip",
+                    "BetterExperience-SpiritAshAttraction-v1.0.13.zip",
                     "BetterExperience-SpiritAshContract-v1.0.10.zip",
                     "package-index.json",
                     "SHA256SUMS.txt",

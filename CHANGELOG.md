@@ -21,6 +21,7 @@ All notable changes to this repository are documented here. Historical binary sn
 - Corrected package activation so manager disable/remove operations no longer leave the three Boss Reinforcements packages active through stale files or snapshots.
 - Added fail-closed handling for malformed protocol v2 activation snapshots and transactional rollback for failed upgrades and removals.
 - Preserved user-edited INI configuration during manager operations while keeping local configuration, logs, ledgers, archives, and backups outside transaction deletion paths.
+- Normalized protocol v2 release archive filenames to portable ASCII names while preserving Chinese plugin display names in the manager.
 
 ### Security
 
