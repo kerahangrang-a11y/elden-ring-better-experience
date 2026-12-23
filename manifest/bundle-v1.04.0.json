@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "series": "better-experience",
+  "bundle_version": "1.04.0",
+  "release_date": "2026-12-23",
+  "tested_baseline": {
+    "game": "ELDEN RING 1.17.2 / eldenring.exe 2.7.2.0",
+    "overhaul": "Convergence 3.x",
+    "loader": "me3 0.13.0",
+    "seamless_coop": "2.0.3 local/friends-only",
+    "offline_only": true
+  },
+  "distribution": {
+    "custom_mod_manager_required": false,
+    "release_layout": "A public six-package bundle and adjacent v1.03.0 update, plus an optional source-only offline manager",
+    "homepage": "https://github.com/kerahangrang-a11y/elden-ring-better-experience"
+  },
+  "optional_manager": {
+    "included": true,
+    "source_path": "manager/",
+    "version": "0.1.0",
+    "source_only": true,
+    "runtime_dependency": false,
+    "requires_me3": true,
+    "bundled_me3": false,
+    "requires_python": ">=3.12",
+    "requires_uv": true,
+    "license": "repository MIT",
+    "local_data_excluded": [
+      "config/manager.toml",
+      "MODLOG.md",
+      "logs",
+      "install ledger and activation snapshots",
+      "archives and backups",
+      ".venv and build caches"
+    ]
+  },
+  "main_release": {
+    "tag": "v1.04.0",
+    "assets": [
+      "BetterExperience-Public-Bundle-v1.04.0.zip",
+      "BetterExperience-Public-Update-v1.04.0-from-v1.03.0.zip",
+      "BetterExperience-Public-Bundle-v1.04.0.release-manifest.json",
+      "BetterExperience-Public-Bundle-v1.04.0.package-index.json",
+      "BetterExperience-Public-Update-v1.04.0-from-v1.03.0.release-manifest.json",
+      "BetterExperience-Public-Update-v1.04.0-from-v1.03.0.package-index.json",
+      "LICENSE",
+      "THIRD_PARTY_NOTICES.md",
+      "AI_DISCLOSURE.md",
+      "SHA256SUMS.txt"
+    ]
+  },
+  "components": [
+    {
+      "id": "better-exp-core",
+      "name": "Experience Core",
+      "version": "1.1.0",
+      "distribution": "public native runtime package",
+      "upstream": "original Better Experience code",
+      "license": "repository MIT"
+    },
+    {
+      "id": "better-exp-enemy-health-balance",
+      "name": "Enemy Health Balance",
+      "version": "1.3.0",
+      "distribution": "public native package",
+      "upstream": "ArialSenki/NativeTweaks r165 reference (MIT)",
+      "license": "MIT / repository MIT"
+    },
+    {
+      "id": "better-exp-spirit-ash-contract",
+      "name": "Spirit Ash Contract",
+      "version": "1.1.1",
+      "distribution": "public native release",
+      "upstream": "ArialSenki/Multiple Spirit Ashes (MIT OR Apache-2.0)",
+      "license": "MIT OR Apache-2.0 / repository MIT"
+    },
+    {
+      "id": "better-exp-boss-reinforcements",
+      "name": "Worse Experience: Boss Reinforcements",
+      "version": "2.1.0",
+      "distribution": "public native package",
+      "upstream": "ArialSenki/NpcSpawner 1.2.2-beta (MIT OR Apache-2.0)",
+      "license": "MIT OR Apache-2.0 / repository MIT"
+    },
+    {
+      "id": "better-exp-boss-priority-plans",
+      "name": "Worse Experience: Boss Priority Plans",
+      "version": "1.2.0",
+      "distribution": "public native package",
+      "upstream": "companion module for Boss Reinforcements",
+      "license": "repository MIT"
+    },
+    {
+      "id": "better-exp-ash-encounters",
+      "name": "Worse Experience: Ash Encounters",
+      "version": "1.1.0",
+      "distribution": "public native package",
+      "upstream": "original Better Experience code",
+      "license": "repository MIT"
+    }
+  ],
+  "withheld": [
+    {
+      "id": "better-exp-persistent-buffs",
+      "version": "1.36.2",
+      "reason": "upstream imCioco/EldenRing-Modding has no LICENSE; source and binaries withheld"
+    },
+    {
+      "id": "better-exp-infinite-weapon-buffs",
+      "version": "1.1.0",
+      "reason": "upstream imCioco/EldenRing-Modding has no LICENSE; source and binaries withheld"
+    },
+    {
+      "id": "better-exp-cameo-intel",
+      "version": "1.0.2",
+      "reason": "contains game-derived regulation and message data; removed from the public Core package"
+    }
+  ],
+  "known_limitations": [
+    "Single-player L2 regression and the 5-minute plus 5+3-minute performance samples were explicitly deferred to manual follow-up and are not claimed as passed by this release.",
+    "Real two-player/three-player shared entity sync, ERSC six-axis validation, late join, reconnect, and cross-client performance remain in the 1.05 milestone.",
+    "The public channel excludes PersistentBuffs, InfiniteWeaponBuffs, and game-derived cameo data."
+  ]
+}

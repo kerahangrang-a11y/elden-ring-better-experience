@@ -2,8 +2,6 @@
 
 这是基于 `me3` 的《艾尔登法环》离线模组管理器工程底座，面向希望逐步扩展功能、而不是一次写完整个程序的开发方式。
 
-**运行前提：**管理器依赖用户自行安装并可用的 `me3` 0.13.0 及其 `.me3` profile，不包含 `me3.exe`，也不替代 me3 的加载链。当前仅发布源码，需要 Windows x64、Python 3.12+ 与 `uv`；桌面界面还依赖 PySide6，首次启动前先执行 `uv sync --extra gui`。
-
 当前包含：
 
 - 稳定的工程目录和 Python 3.12 环境配置。
@@ -40,7 +38,7 @@
 
 ## 快速开始
 
-先安装 `me3` 0.13.0、Python 3.12+ 与 `uv`，并在 `config/manager.toml` 中填写本机 `me3.exe`、profile 目录、游戏目录等路径。然后在仓库根目录下的 `manager` 目录执行：
+在仓库的 `manager/` 目录执行：
 
 ```powershell
 uv sync --extra dev --extra gui
@@ -52,10 +50,15 @@ uv run er-mod-manager rebuild-profile
 uv run er-mod-manager launch --dry-run
 uv run er-mod-manager install-pack "<增量包.zip>" --id example-pack --name "示例包" --version 1.0.0
 uv run er-mod-manager install-pack "<增量包-v2.zip>" --id example-pack --name "示例包" --version 1.0.1 --replace
+uv run er-mod-manager release-verify "<release.zip>"
+uv run er-mod-manager prepare-workspace --source-config "<source manager.toml>" --target-root "<target root>" --apply
+uv run er-mod-manager release-install "<release.zip>" --config "<target root>/ModManager/config/manager.toml" --apply
+uv run er-mod-manager migrate-experience --package-index "<package-index.json>"
+uv run er-mod-manager migrate-experience --package-index "<package-index.json>" --apply
 uv run er-mod-manager set-pack example-pack --disable
 uv run er-mod-manager set-pack example-pack --enable
 uv run er-mod-manager validate examples/mod.toml examples/profile.toml examples/profile-lock.json examples/save-snapshot.json config/manager.example.toml
-uv run pytest
+uv run er-mod-manager --help
 ```
 
 增量包默认只允许写入 `mod/`，可用 `--allow-root SeamlessCoop` 或
@@ -84,8 +87,6 @@ native 写入 `load_early = true`；`--initializer-function <name>` 会写入函
 后台任务，界面只更新模型状态和操作反馈。
 
 `config/manager.toml` 是本机配置，已被 `.gitignore` 排除。`config/manager.example.toml` 是可以提交的占位示例。
-管理器源码沿用仓库根 MIT License；`pyproject.toml` 和 `uv.lock` 声明外部 Python
-依赖，依赖包本身不随仓库分发。
 
 只安装命令行与测试依赖时执行：
 
@@ -96,7 +97,7 @@ uv sync --extra dev
 ## 目录结构
 
 ```text
-manager/
+ModManager/
   config/                 本机配置示例；真实配置不提交
   docs/                   架构和数据协议说明
   examples/               基础协议的可运行示例
@@ -118,4 +119,3 @@ manager/
 - 管理器不得自动提交 Git，不得把存档、游戏文件或大型 mod 二进制放进仓库。
 
 数据字段、所有权和示例见 [数据协议](docs/data-protocols.md)，模块边界见 [架构底座](docs/architecture.md)。
-本机安装、版本与回滚记录保存在本机运行目录，不随公开源码分发。

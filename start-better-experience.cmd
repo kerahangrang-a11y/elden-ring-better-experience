@@ -33,6 +33,31 @@ if not exist "%BASE_PROFILE%" (
   exit /b 1
 )
 
+if not exist "%HERE%natives\BetterExperience.Core.dll" (
+  echo [ERROR] Better Experience natives folder is incomplete.
+  exit /b 1
+)
+
+if not exist "%HERE%natives\BetterExperience.AshEncounters.dll" (
+  echo [ERROR] Better Experience natives folder is incomplete.
+  exit /b 1
+)
+
+if not exist "%HERE%natives\BetterExperience.BossPriorityPlans.dll" (
+  echo [ERROR] Better Experience natives folder is incomplete.
+  exit /b 1
+)
+
+if not exist "%HERE%natives\BetterExperience.BossReinforcements.dll" (
+  echo [ERROR] Better Experience natives folder is incomplete.
+  exit /b 1
+)
+
+if not exist "%HERE%natives\BetterExperience.EnemyHealthBalance.dll" (
+  echo [ERROR] Better Experience natives folder is incomplete.
+  exit /b 1
+)
+
 if not exist "%HERE%natives\BetterExperience.SpiritAshes.dll" (
   echo [ERROR] Better Experience natives folder is incomplete.
   exit /b 1
@@ -40,14 +65,20 @@ if not exist "%HERE%natives\BetterExperience.SpiritAshes.dll" (
 
 if "%SAVEFILE%"=="" (
   "%ME3_EXE%" launch --profile "%BASE_PROFILE%" ^
-    --native "%HERE%natives\BetterExperience.SpiritAshes.dll" ^
-    --native "%HERE%natives\BetterExperience.BossReinforcements.dll" ^
-    --native "%HERE%natives\BetterExperience.EnemyHealthBalance.dll"
-) else (
-  "%ME3_EXE%" launch --profile "%BASE_PROFILE%" ^
-    --native "%HERE%natives\BetterExperience.SpiritAshes.dll" ^
+    --native "%HERE%natives\BetterExperience.Core.dll" ^
+    --native "%HERE%natives\BetterExperience.AshEncounters.dll" ^
+    --native "%HERE%natives\BetterExperience.BossPriorityPlans.dll" ^
     --native "%HERE%natives\BetterExperience.BossReinforcements.dll" ^
     --native "%HERE%natives\BetterExperience.EnemyHealthBalance.dll" ^
+    --native "%HERE%natives\BetterExperience.SpiritAshes.dll"
+) else (
+  "%ME3_EXE%" launch --profile "%BASE_PROFILE%" ^
+    --native "%HERE%natives\BetterExperience.Core.dll" ^
+    --native "%HERE%natives\BetterExperience.AshEncounters.dll" ^
+    --native "%HERE%natives\BetterExperience.BossPriorityPlans.dll" ^
+    --native "%HERE%natives\BetterExperience.BossReinforcements.dll" ^
+    --native "%HERE%natives\BetterExperience.EnemyHealthBalance.dll" ^
+    --native "%HERE%natives\BetterExperience.SpiritAshes.dll" ^
     --savefile "%SAVEFILE%"
 )
 

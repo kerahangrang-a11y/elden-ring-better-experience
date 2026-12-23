@@ -22,6 +22,10 @@ from er_mod_manager.services.environment import (
     SettingsError,
     load_environment,
 )
+from er_mod_manager.services.experience_migration import (
+    ExperienceMigrationError,
+    migrate_experience,
+)
 from er_mod_manager.services.installer import (
     InstallPlan,
     PackInstallError,
@@ -39,6 +43,18 @@ from er_mod_manager.services.management_audit import (
     write_audit_report,
 )
 from er_mod_manager.services.profile_builder import ProfileBuildError
+from er_mod_manager.services.release_bundles import (
+    ReleaseBundleError,
+    inspect_release_bundle,
+    install_release_bundle,
+    verification_report,
+)
+from er_mod_manager.services.workspace_rebind import (
+    WorkspaceRebindError,
+    build_rebound_workspace_config,
+    scan_stale_workspace_paths,
+    write_rebound_workspace_config,
+)
 
 STATE_LABELS = {
     EntryState.OK: "正常",
@@ -173,6 +189,128 @@ def build_parser() -> argparse.ArgumentParser:
     )
     install.add_argument("--apply", action="store_true", help="真正写入；不加时只预览")
     install.set_defaults(func=cmd_install_pack)
+
+    migrate = subparsers.add_parser(
+        "migrate-experience",
+        help="预览或事务迁移体验系列旧版→1.04，保留用户 INI 并支持完整回滚",
+    )
+    migrate.add_argument(
+        "--package-index",
+        type=Path,
+        required=True,
+        help="1.04 package-index.json 路径",
+    )
+    migrate.add_argument(
+        "--config",
+        type=Path,
+        default=DEFAULT_CONFIG_PATH,
+        help=f"机器配置文件路径（默认：{DEFAULT_CONFIG_PATH}）",
+    )
+    migrate.add_argument(
+        "--pack",
+        dest="packs",
+        action="append",
+        default=[],
+        help="只迁移指定玩法包（可重复；Core 自动补入）",
+    )
+    migrate.add_argument(
+        "--json",
+        action="store_true",
+        dest="as_json",
+        help="输出完整 JSON 报告",
+    )
+    migrate.add_argument("--apply", action="store_true", help="真正写入；不加时只预览")
+    migrate.set_defaults(func=cmd_migrate_experience)
+
+    release_verify = subparsers.add_parser(
+        "release-verify",
+        help="只读校验完整包或升级包清单、成员和哈希",
+    )
+    release_verify.add_argument("bundle", type=Path, help="发布包 zip 路径")
+    release_verify.add_argument(
+        "--json",
+        action="store_true",
+        dest="as_json",
+        help="输出完整 JSON 报告",
+    )
+    release_verify.set_defaults(func=cmd_release_verify)
+
+    release_install = subparsers.add_parser(
+        "release-install",
+        help="预览或通过现有事务迁移器安装发布包",
+    )
+    release_install.add_argument("bundle", type=Path, help="发布包 zip 路径")
+    release_install.add_argument(
+        "--config",
+        type=Path,
+        default=DEFAULT_CONFIG_PATH,
+        help=f"机器配置文件路径（默认：{DEFAULT_CONFIG_PATH}）",
+    )
+    release_install.add_argument(
+        "--json",
+        action="store_true",
+        dest="as_json",
+        help="输出完整 JSON 报告",
+    )
+    release_install.add_argument(
+        "--apply",
+        action="store_true",
+        help="真正写入；不加时只预览",
+    )
+    release_install.set_defaults(func=cmd_release_install)
+
+    prepare_workspace = subparsers.add_parser(
+        "prepare-workspace",
+        help="为新的独立测试根生成重绑后的管理器配置",
+    )
+    prepare_workspace.add_argument(
+        "--source-config",
+        type=Path,
+        required=True,
+        help="作为路径和用户设置来源的现有 manager.toml",
+    )
+    prepare_workspace.add_argument(
+        "--target-root",
+        type=Path,
+        required=True,
+        help="新的独立工作区根目录",
+    )
+    prepare_workspace.add_argument(
+        "--json",
+        action="store_true",
+        dest="as_json",
+        help="输出完整 JSON 报告",
+    )
+    prepare_workspace.add_argument(
+        "--apply",
+        action="store_true",
+        help="写入目标管理器配置；不复制游戏或发布载荷",
+    )
+    prepare_workspace.set_defaults(func=cmd_prepare_workspace)
+
+    audit_paths = subparsers.add_parser(
+        "audit-workspace-paths",
+        help="只读扫描目标配置、生成 profile、账本和运行元数据中的旧根路径",
+    )
+    audit_paths.add_argument(
+        "--config",
+        type=Path,
+        default=DEFAULT_CONFIG_PATH,
+        help=f"机器配置文件路径（默认：{DEFAULT_CONFIG_PATH}）",
+    )
+    audit_paths.add_argument(
+        "--forbidden-root",
+        action="append",
+        required=True,
+        help="不得出现在目标环境中的源根路径；可重复",
+    )
+    audit_paths.add_argument(
+        "--json",
+        action="store_true",
+        dest="as_json",
+        help="输出完整 JSON 报告",
+    )
+    audit_paths.set_defaults(func=cmd_audit_workspace_paths)
 
     packs = subparsers.add_parser("packs", help="列出已安装插件及其启用状态")
     packs.add_argument(
@@ -478,6 +616,193 @@ def cmd_install_pack(args: argparse.Namespace) -> int:
         print(f"  backups: {result.backup_run_dir}")
     print(f"安装完成，生成 profile SHA-256：{result.generated_profile_sha256}")
     return 0
+
+
+def _print_migration_report(report: dict) -> None:
+    if report.get("already_migrated"):
+        mode = "ALREADY MIGRATED"
+    elif report.get("applied"):
+        mode = "APPLIED"
+    else:
+        mode = "DRY-RUN"
+    print(f"[{mode}] 体验系列迁移 {report.get('release', '')}")
+    print(f"  包索引：{report.get('package_index')}")
+    print(f"  账本：{report.get('ledger_path')}")
+    for action in report.get("actions", []):
+        kind = action.get("kind")
+        if kind == "package":
+            print(
+                f"  {action['operation'].upper():7} {action['pack_id']} "
+                f"v{action['version']} (enabled={str(action['enabled_after']).lower()})"
+            )
+        elif kind == "disable":
+            print(f"  DISABLE {action['pack_id']}")
+        elif kind == "remove-compat":
+            print(f"  REMOVE  {action['pack_id']} (仅移除旧文件所有权)")
+        elif kind == "config":
+            counts = action.get("diagnostic_counts", {})
+            summary = " ".join(
+                f"{key}={value}" for key, value in counts.items()
+            )
+            print(
+                f"  CONFIG  {action['source_pack_id']}:{action['source_path']} -> "
+                f"{action['pack_id']}:{action['path']} [{summary}]"
+            )
+            for diagnostic in action.get("diagnostics", []):
+                if diagnostic.get("category") in {"delete", "unknown"}:
+                    print(
+                        f"    {diagnostic['category'].upper()} "
+                        f"[{diagnostic['section']}] {diagnostic['key']}: "
+                        f"{diagnostic['message']}"
+                    )
+    validation = report.get("validation")
+    if isinstance(validation, dict):
+        print(
+            f"  验证：插件 {validation.get('plugin_count')} 个，"
+            f"错误 {validation.get('plugin_error_count')} 个，"
+            f"文件哈希校验 {validation.get('checked_file_count')} 个"
+        )
+        print(f"  Profile SHA-256：{validation.get('profile_sha256')}")
+    if report.get("snapshot_dir"):
+        print(f"  事务快照：{report['snapshot_dir']}")
+    if report.get("report_path"):
+        print(f"  报告：{report['report_path']}")
+    if report.get("rollback_errors"):
+        for error in report["rollback_errors"]:
+            print(f"  ROLLBACK ERROR: {error}")
+
+
+def cmd_migrate_experience(args: argparse.Namespace) -> int:
+    config_path = Path(args.config).resolve()
+    environment = _load_environment_or_print(config_path)
+    if environment is None:
+        return 1
+    try:
+        result = migrate_experience(
+            environment,
+            args.package_index,
+            packs=args.packs,
+            apply=bool(args.apply),
+        )
+    except (ExperienceMigrationError, PackInstallError) as exc:
+        print(f"[FAIL] {exc}")
+        return 1
+    if args.as_json:
+        print(json.dumps(result.report, ensure_ascii=False, indent=2))
+    else:
+        _print_migration_report(result.report)
+        if result.already_migrated:
+            print("当前已是目标状态，未写入任何文件。")
+        elif not args.apply:
+            print("预览完成，未写入文件。添加 --apply 执行事务迁移。")
+    return 0
+
+
+def cmd_release_verify(args: argparse.Namespace) -> int:
+    try:
+        report = verification_report(inspect_release_bundle(args.bundle))
+    except ReleaseBundleError as exc:
+        print(f"[FAIL] {exc}")
+        return 1
+    if args.as_json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        print(f"[OK] {report['channel']} {report['kind']} {report['bundle_version']}")
+        print(f"  包数量：{report['package_count']}")
+        print(f"  归档 SHA-256：{report['archive_sha256']}")
+    return 0
+
+
+def cmd_release_install(args: argparse.Namespace) -> int:
+    config_path = Path(args.config).resolve()
+    environment = _load_environment_or_print(config_path)
+    if environment is None:
+        return 1
+    try:
+        result = install_release_bundle(
+            environment,
+            args.bundle,
+            apply=bool(args.apply),
+        )
+        report = {
+            "bundle": verification_report(result.inspection),
+            "applied": result.applied,
+            "migration": result.migration,
+            "report_path": str(result.report_path) if result.report_path else None,
+            "snapshot_dir": str(result.snapshot_dir) if result.snapshot_dir else None,
+        }
+    except ReleaseBundleError as exc:
+        print(f"[FAIL] {exc}")
+        return 1
+    if args.as_json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        _print_migration_report(result.migration)
+        if not args.apply:
+            print("发布包预览完成，未写入文件。添加 --apply 执行事务安装。")
+    return 0
+
+
+def cmd_prepare_workspace(args: argparse.Namespace) -> int:
+    try:
+        result = build_rebound_workspace_config(
+            args.source_config,
+            args.target_root,
+        )
+        if args.apply:
+            write_rebound_workspace_config(result)
+    except WorkspaceRebindError as exc:
+        print(f"[FAIL] {exc}")
+        return 1
+    report = {
+        "status": "written" if args.apply else "planned",
+        "source_config": str(result.source_config),
+        "target_root": str(result.target_root),
+        "output_config": str(result.output_config),
+        "changed_paths": result.changed_paths,
+        "retained_paths": result.retained_paths,
+    }
+    if args.as_json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        print(f"[{report['status']}] {result.output_config}")
+        if result.retained_paths:
+            print("  保留的存档路径：" + ", ".join(sorted(result.retained_paths)))
+        if not args.apply:
+            print("路径重绑配置已生成预览，未写入文件。添加 --apply 写入新根。")
+    return 0
+
+
+def cmd_audit_workspace_paths(args: argparse.Namespace) -> int:
+    config_path = Path(args.config).resolve()
+    environment = _load_environment_or_print(config_path)
+    if environment is None:
+        return 1
+    settings_paths = environment.settings["paths"]
+    allowed_paths = (
+        settings_paths.get("save_source_dir", ""),
+        settings_paths.get("save_backup_dir", ""),
+    )
+    matches = scan_stale_workspace_paths(
+        environment,
+        tuple(args.forbidden_root),
+        allowed_paths=tuple(path for path in allowed_paths if path),
+    )
+    report = {
+        "status": "fail" if matches else "ok",
+        "config": str(config_path),
+        "forbidden_roots": list(args.forbidden_root),
+        "matches": [match.to_dict() for match in matches],
+    }
+    if args.as_json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    elif matches:
+        print(f"[FAIL] 发现 {len(matches)} 个旧根路径残留：")
+        for match in matches:
+            print(f"  {match.path}: {match.forbidden_root}")
+    else:
+        print("[OK] 配置、生成 profile、账本和运行元数据未发现旧根路径")
+    return 1 if matches else 0
 
 
 def cmd_packs(args: argparse.Namespace) -> int:

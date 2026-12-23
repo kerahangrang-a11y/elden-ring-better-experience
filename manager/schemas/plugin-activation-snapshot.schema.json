@@ -117,6 +117,29 @@
             "type": ["string", "null"],
             "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"
           },
+          "series": {
+            "type": ["string", "null"],
+            "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"
+          },
+          "subseries": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["better", "worse"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "abi_version": {
+            "type": ["integer", "null"],
+            "minimum": 1
+          },
+          "effective_reason": {
+            "type": "string",
+            "minLength": 1
+          },
           "runtime_path": {
             "type": ["string", "null"],
             "pattern": "^(?:[A-Za-z0-9._ -]+/)*[A-Za-z0-9._ -]+$"
@@ -167,6 +190,25 @@
           "version": {
             "$ref": "#/$defs/version"
           },
+          "series": {
+            "type": ["string", "null"],
+            "pattern": "^[a-z0-9][a-z0-9._-]{2,63}$"
+          },
+          "subseries": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["better", "worse"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "abi_version": {
+            "type": ["integer", "null"],
+            "minimum": 1
+          },
           "status": {
             "type": "string",
             "enum": ["plugin", "legacy", "invalid"]
@@ -176,6 +218,10 @@
           },
           "effective_enabled": {
             "type": "boolean"
+          },
+          "effective_reason": {
+            "type": "string",
+            "minLength": 1
           },
           "plugin_id": {
             "type": ["string", "null"],
@@ -366,6 +412,9 @@
           "$ref": "#/$defs/id"
         },
         "min_version": {
+          "$ref": "#/$defs/version"
+        },
+        "max_version": {
           "$ref": "#/$defs/version"
         },
         "optional": {

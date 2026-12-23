@@ -1,21 +1,21 @@
 # Installation With the Optional Manager or Plain me3
 
-The `v1.02.0` release publishes an optional offline manager source under `manager/` and protocol v2 packages for **Worse Experience: Boss Reinforcements**, **Worse Experience: Boss Priority Plans**, and **Worse Experience: Spirit Ash Attraction**. The manager is not a runtime requirement: the native DLLs and INI files can still be loaded by a standard Convergence or Convergence + Seamless profile.
+The `v1.03.0` release publishes an optional offline manager source under `manager/`, a public six-component bundle, and an adjacent `v1.02.0 -> v1.03.0` update. The manager is not a runtime requirement: the public native DLLs and INI files can still be loaded by a standard Convergence or Convergence + Seamless profile.
 
 **Manager prerequisites:** the manager depends on a user-installed and working `me3` 0.13.0 executable plus an existing `.me3` profile. It does not bundle `me3.exe` and does not replace me3. The public release contains manager source only, so Windows x64, Python 3.12+, and `uv` are also required. The GUI dependencies are installed with `uv sync --extra gui`.
 
 ## Manager-Based Installation
 
-1. Download the three protocol v2 packages, Spirit Ash Contract `1.0.10`, `package-index.json`, and `SHA256SUMS.txt` from the `v1.02.0` Release.
+1. Download either `BetterExperience-Public-Bundle-v1.03.0.zip` (new install) or `BetterExperience-Public-Update-v1.03.0-from-v1.02.0.zip` (upgrade from official `v1.02.0`), plus its sidecars and `SHA256SUMS.txt`.
 2. Install `me3` 0.13.0 and confirm that `me3.exe` can parse and launch your normal Convergence or Convergence + Seamless profile. The manager does not bundle me3.
 3. Install Python 3.12+ and `uv`, open the repository's `manager/` directory, and run `uv sync --extra gui`. Copy `config/manager.example.toml` to `config/manager.toml`, replacing the example paths with your own game, `me3.exe`, profile, and data locations.
-4. Start `启动管理器.cmd` inside `manager/`, then use the **Plugins** page to install the packages. The manager resolves the shared Worse Experience: Boss Reinforcements core, keeps the Boss Priority Plans and Spirit Ash Attraction modules independently switchable, and updates `mod/plugins/activation.json` after every state change.
-5. Use the schema-backed configuration page to edit supported INI values. User-edited INI contents survive disable and re-enable operations.
-6. Verify that the managed profile, install ledger, and activation snapshot point to the same effective state before launching through me3. Malformed or version-mismatched protocol v2 snapshots fail closed.
+4. Verify and install the archive with `uv run er-mod-manager release-verify "<archive.zip>" --json` and `uv run er-mod-manager release-install "<archive.zip>" --config "<manager.toml>" --apply --json`. Omitting `--apply` performs a read-only preview.
+5. The applied transaction validates the installed baseline, creates a rollback snapshot, installs or upgrades the six public packages, preserves user INI values, rebuilds the managed profile and activation snapshot, and rolls back on failure. Repeating the same update is a no-op.
+6. Verify that the managed profile, install ledger, and activation snapshot point to the same effective state before launching through me3. Core must load first with `load_early = true`; malformed or mismatched activation snapshots fail closed.
 
 See [manager/README.md](../manager/README.md) for the manager's command line, UI, backup/archive, deletion, and launch-entry workflows.
 
-## v1.02.0 Release Layout
+## Historical v1.02.0 Release Layout
 
 The three protocol v2 archives use this structure:
 
@@ -45,9 +45,9 @@ The core archive contains the Worse Experience: Boss Reinforcements DLL and main
 
 ## Plain me3 Installation
 
-1. Extract the required `mod/dll` files from the release packages.
-2. Place the DLL and INI files together under a local directory such as `ELDEN RING/Game/BetterExperience/natives/`. Keep `BetterExperience.BossReinforcements.ini`, `BetterExperience.BossReinforcements.Plans.ini`, and `BetterExperience.SpiritAshAttraction.ini` next to `BetterExperience.BossReinforcements.dll`.
-3. Keep your existing Convergence or Convergence + Seamless `.me3` profile unchanged and add the Better Experience DLLs as `--native` entries. Without a manager-generated `activation.json`, the runtime keeps legacy-compatible activation behavior.
+1. Extract the public component packages from the selected bundle or update archive.
+2. Place the six public DLLs and their INI files together under a local directory such as `ELDEN RING/Game/BetterExperience/natives/`.
+3. Keep your existing Convergence or Convergence + Seamless `.me3` profile unchanged and add the Better Experience DLLs with Core first and `load_early = true`, following [profile-snippet.me3](../profile-snippet.me3). The legacy `SpiritAshAttraction` package is retired in favor of `AshEncounters`.
 4. Back up the complete save directory before testing a changed load order.
 
 ## Option A: One-Click Launcher
@@ -77,9 +77,12 @@ The launcher calls `me3.exe launch --profile ... --native ...` and does not modi
 ```cmd
 "<game>\me3\Windows\me3.exe" launch ^
   --profile "<game>\me3\convergence - seamless.me3" ^
-  --native "<game>\BetterExperience\natives\BetterExperience.SpiritAshes.dll" ^
+  --native "<game>\BetterExperience\natives\BetterExperience.Core.dll" ^
+  --native "<game>\BetterExperience\natives\BetterExperience.AshEncounters.dll" ^
+  --native "<game>\BetterExperience\natives\BetterExperience.BossPriorityPlans.dll" ^
   --native "<game>\BetterExperience\natives\BetterExperience.BossReinforcements.dll" ^
-  --native "<game>\BetterExperience\natives\BetterExperience.EnemyHealthBalance.dll"
+  --native "<game>\BetterExperience\natives\BetterExperience.EnemyHealthBalance.dll" ^
+  --native "<game>\BetterExperience\natives\BetterExperience.SpiritAshes.dll"
 ```
 
 `--package` and `--native` are repeatable options in me3 0.13.0. `--profile` may be a profile name in the me3 profile directory or a path to a `.me3` file. If the base profile does not set a savefile, add:
@@ -101,8 +104,8 @@ Append the `[[natives]]` entries from [profile-snippet.me3](../profile-snippet.m
 
 ## Disabling or Removing Components
 
-- With the manager, disable the relevant package and rebuild the managed profile/activation snapshot. Disabling Boss Priority Plans or Spirit Ash Attraction removes or excludes its module state without removing the shared Worse Experience core.
-- In plain me3 mode, remove the component's `--native` argument or matching `[[natives]]` block. Removing `BetterExperience.BossReinforcements.Plans.ini` or `BetterExperience.SpiritAshAttraction.ini` stops the corresponding optional subsystem while leaving the core DLL available.
+- With the manager, disable the relevant package and rebuild the managed profile/activation snapshot. Core stays installed while the selected module is excluded from the effective profile.
+- In plain me3 mode, remove the component's `--native` argument or matching `[[natives]]` block. Keep Core and all INI files required by the remaining modules.
 - To uninstall the whole plain-me3 layout, exit the game, remove the Better Experience native arguments/profile entries, and delete the Better Experience folder.
 - Restore your saved `.me3` profile and save backup if you modified them.
 

@@ -17,9 +17,9 @@ Requirements, constraints, tests, and acceptance criteria were provided by the p
 - Back up your save directory before installing. Do not overwrite the root `Game/regulation.bin`. Compatibility with every overhaul, native DLL, map, or graphics mod is not guaranteed.
 - This project is not affiliated with FromSoftware, Bandai Namco, Convergence, me3, or Seamless Co-op.
 
-## Public Components
+## Public Components in v1.03.0
 
-The current `v1.02.0` release includes **Worse Experience: Boss Reinforcements** `1.2.17`, **Worse Experience: Boss Priority Plans** `1.0.1`, **Worse Experience: Spirit Ash Attraction** `1.0.13`, **Better Experience: Spirit Ash Contract** `1.0.10`, and the optional manager source under `manager/`. Internal `better-exp-*` IDs and `BetterExperience.*` runtime filenames remain unchanged for protocol and profile compatibility. The following components are intentionally withheld from this public repository:
+The `v1.03.0` release includes **Experience Core** `1.0.1`, **Enemy Health Balance** `1.2.1`, **Spirit Ash Contract** `1.1.1`, **Worse Experience: Boss Reinforcements** `2.0.3`, **Worse Experience: Boss Priority Plans** `1.1.3`, **Worse Experience: Ash Encounters** `1.0.2`, and the optional manager source under `manager/`. Internal `better-exp-*` IDs and `BetterExperience.*` runtime filenames remain unchanged for protocol and profile compatibility. The following components are intentionally withheld from this public repository:
 
 - `better-exp-persistent-buffs` and `better-exp-infinite-weapon-buffs`: derived from `imCioco/EldenRing-Modding`, which currently provides no LICENSE file; no source or binaries are redistributed without permission or an independent rewrite.
 - `better-exp-cameo-intel`: withheld until a clean, game-data-free tool and patch workflow is ready.
@@ -28,7 +28,22 @@ The current `v1.02.0` release includes **Worse Experience: Boss Reinforcements**
 
 See [docs/not-published.md](docs/not-published.md) for details.
 
-## Installation With the Optional Manager or Plain me3
+## Installation: v1.03.0 Public Release
+
+`v1.03.0` publishes the six-component public bundle `BetterExperience-Public-Bundle-v1.03.0.zip` and the adjacent `BetterExperience-Public-Update-v1.03.0-from-v1.02.0.zip` upgrade from the official `v1.02.0` baseline. The public channel excludes `PersistentBuffs`, `InfiniteWeaponBuffs`, and game-derived Cameo Intel data.
+
+With the optional manager:
+
+```powershell
+cd manager
+uv sync --extra gui
+uv run er-mod-manager release-verify "<zip>" --json
+uv run er-mod-manager release-install "<zip>" --config "<manager.toml>" --apply --json
+```
+
+Without `--apply`, installation is a read-only preview. Applied updates validate the installed baseline, create a rollback snapshot, preserve user INI values, rebuild the managed profile and activation snapshot, roll back on failure, and treat an already-applied update as a no-op. Plain me3 users should follow [profile-snippet.me3](profile-snippet.me3), keeping `BetterExperience.Core.dll` first with `load_early = true`. `AshEncounters` replaces the legacy `SpiritAshAttraction` package.
+
+## Historical Installation: v1.02.0 Packages
 
 The manager is optional. Protocol v2 packages expose independent activation, dependency checks, and schema-backed configuration through `manager/`, while plain me3 users can still load the native DLLs directly.
 
@@ -54,7 +69,7 @@ me3.exe launch --profile "<base-profile.me3>" ^
 
 ## Historical Releases
 
-`v1.02.0` is the latest public release. `v0.98.0` and the `v0.98.0-history` pre-release preserve safe historical DLL/INI milestones for Spirit Ash Contract, Boss Reinforcements, Spirit Ash Attraction, Boss Priority Plans, and Enemy Health Balance. These are binary snapshots, not a complete source history. See [docs/historical-releases.md](docs/historical-releases.md).
+`v1.03.0` is the latest public release. `v1.02.0`, `v0.98.0`, and the `v0.98.0-history` pre-release remain available as historical milestones. See [docs/historical-releases.md](docs/historical-releases.md).
 
 ## Licenses and Credits
 

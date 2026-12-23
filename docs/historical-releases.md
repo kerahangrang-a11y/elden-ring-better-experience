@@ -1,8 +1,19 @@
 # Historical Releases
 
-Historical packages are binary snapshots for compatibility rollback and comparison. They are not a complete source history, may not support the current game/Convergence/me3 baseline, and may contain bugs fixed in later versions. Prefer `v1.02.0` unless you specifically need an older milestone.
+Historical packages are binary snapshots for compatibility rollback and comparison. They are not a complete source history, may not support the current game/Convergence/me3 baseline, and may contain bugs fixed in later versions. Prefer `v1.03.0` unless you specifically need an older milestone.
 
-## Main Release: `v1.02.0`
+## Main Release: `v1.03.0`
+
+Release assets:
+
+- `BetterExperience-Public-Bundle-v1.03.0.zip`
+- `BetterExperience-Public-Update-v1.03.0-from-v1.02.0.zip`
+- Bundle and update `release-manifest.json` / `package-index.json` sidecars
+- `LICENSE`, `THIRD_PARTY_NOTICES.md`, `AI_DISCLOSURE.md`, and `SHA256SUMS.txt`
+
+The public bundle contains Core `1.0.1`, Enemy Health Balance `1.2.1`, Spirit Ash Contract `1.1.1`, Boss Reinforcements `2.0.3`, Boss Priority Plans `1.1.3`, and Ash Encounters `1.0.2`. The adjacent update is validated against the published `v1.02.0` package index and is installed through the optional manager's transaction path. Restricted upstream components and game-derived data remain excluded.
+
+## Previous Release: `v1.02.0`
 
 Release assets:
 

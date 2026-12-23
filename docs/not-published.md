@@ -17,6 +17,7 @@ The following current package formats contain files copied from or derived from 
 
 - `bolus-status-rework`: packaged `regulation.bin`, `item_dlc02.msgbnd.dcx`, and patched `Consumables.hks`;
 - `better-exp-cameo-intel`: packaged `regulation.bin` and `item_dlc02.msgbnd.dcx`;
+- Public `v1.03.0` and `v1.04.0` Core archives remove `mod/cameo_intel/` and its resource-package declaration instead of shipping these files; users must prepare any local overlay from their own legally installed game and Convergence files.
 - `better-exp-death-runes`, `better-exp-greatrune-lantern`, `better-exp-keep-statuses`: historical packages include patched Convergence base scripts.
 
 Original HKS modules and hook snippets are kept under `components/` where appropriate. Users who want to build a local overlay must do so against their own legally installed game/Convergence files and must back up the target files first.

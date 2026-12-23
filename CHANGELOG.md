@@ -2,6 +2,30 @@
 
 All notable changes to this repository are documented here. Historical binary snapshots are described in [docs/historical-releases.md](docs/historical-releases.md).
 
+## [1.03.0] - 2026-12-23
+
+### Added
+
+- Added the Experience Core runtime package and a unified protocol v2 lifecycle for the public Better Experience modules.
+- Added the public six-component bundle and the `v1.02.0 -> v1.03.0` transactional update, with `release-verify`, `release-install`, workspace path rebinding, and source-root auditing commands in the optional manager.
+- Added local-encounter and advanced boss-plan native packages while keeping Core, activation validation, dependencies, and effective profile generation authoritative.
+
+### Changed
+
+- Reorganized the public package set around Core `1.0.1`, Enemy Health Balance `1.2.1`, Spirit Ash Contract `1.1.1`, Boss Reinforcements `2.0.3`, Boss Priority Plans `1.1.3`, and Ash Encounters `1.0.2`.
+- Split historical shared data out of public Core packages; the public channel ships only files authorized for redistribution.
+- Updated manager source, schemas, examples, installation instructions, and the optional managed-profile workflow for release bundles and upgrades.
+
+### Fixed
+
+- Made transaction upgrades install packages newly introduced by an update, preserve user INI values and unknown keys, remove obsolete keys consistently, and treat repeated updates as idempotent.
+- Hardened upgrade rollback snapshots, profile rebuild validation, activation snapshot checks, and source-root path auditing.
+
+### Security
+
+- Public Rust DLLs are rebuilt with path remapping and scanned so developer machine paths do not enter public archives.
+- Excluded `PersistentBuffs`, `InfiniteWeaponBuffs`, game-derived Cameo Intel data, saves, logs, installation ledgers, and local configuration from the public bundle and repository.
+
 ## [1.02.0] - 2026-12-21
 
 ### Added
@@ -53,3 +77,4 @@ All notable changes to this repository are documented here. Historical binary sn
 - No game binaries, saves, logs, API keys, account tokens, or personal absolute paths are included.
 
 [1.02.0]: https://github.com/kerahangrang-a11y/elden-ring-better-experience/compare/v0.98.0...v1.02.0
+[1.03.0]: https://github.com/kerahangrang-a11y/elden-ring-better-experience/compare/v1.02.0...v1.03.0

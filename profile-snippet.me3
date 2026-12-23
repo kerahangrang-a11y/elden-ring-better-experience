@@ -7,13 +7,44 @@
 # Do not overwrite your only base profile. Keep a backup before editing.
 
 [[natives]]
-path = '../BetterExperience/natives/BetterExperience.SpiritAshes.dll'
+path = '../BetterExperience/natives/BetterExperience.Core.dll'
 optional = false
+load_early = true
+
+[natives.initializer]
+function = "better_experience_core_init"
+
+[[natives]]
+path = '../BetterExperience/natives/BetterExperience.AshEncounters.dll'
+optional = false
+
+[natives.initializer]
+function = "better_experience_ash_encounters_init"
+
+[[natives]]
+path = '../BetterExperience/natives/BetterExperience.BossPriorityPlans.dll'
+optional = false
+
+[natives.initializer]
+function = "better_experience_boss_priority_plans_init"
 
 [[natives]]
 path = '../BetterExperience/natives/BetterExperience.BossReinforcements.dll'
 optional = false
 
+[natives.initializer]
+function = "better_experience_boss_reinforcements_init"
+
 [[natives]]
 path = '../BetterExperience/natives/BetterExperience.EnemyHealthBalance.dll'
 optional = false
+
+[natives.initializer]
+function = "better_experience_enemy_health_balance_init"
+
+[[natives]]
+path = '../BetterExperience/natives/BetterExperience.SpiritAshes.dll'
+optional = false
+
+[natives.initializer]
+function = "better_experience_spirit_ash_contract_init"

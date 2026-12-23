@@ -28,6 +28,7 @@ from er_mod_manager.services.activations import (
 )
 from er_mod_manager.services.cache import artifact_cache_for
 from er_mod_manager.services.environment import EnvironmentSnapshot
+from er_mod_manager.services.plugins import build_plugin_registry
 from er_mod_manager.services.profile_builder import file_sha256, write_managed_profile
 
 PACK_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]{2,63}$")
@@ -352,6 +353,69 @@ def _inspect_archive(
     return source_sha256, tuple(members)
 
 
+def _archive_plugin_manifest(
+    source: Path,
+    root_mappings: dict[str, str],
+) -> dict[str, Any] | None:
+    manifests: list[dict[str, Any]] = []
+    try:
+        with zipfile.ZipFile(source) as archive:
+            for info in archive.infolist():
+                if info.is_dir():
+                    continue
+                relative_path = _map_zip_member(info.filename, root_mappings)
+                if relative_path is None:
+                    continue
+                normalized = relative_path.replace("\\", "/")
+                if not normalized.startswith("mod/plugins/"):
+                    continue
+                if Path(normalized).name.casefold() != "plugin.json":
+                    continue
+                try:
+                    document = json.loads(archive.read(info).decode("utf-8-sig"))
+                except (UnicodeError, json.JSONDecodeError) as exc:
+                    raise PackInstallError(
+                        f"插件清单无法解析：{relative_path}（{exc}）"
+                    ) from exc
+                if not isinstance(document, dict):
+                    raise PackInstallError(f"插件清单不是 JSON 对象：{relative_path}")
+                errors = validate_data(document, ProtocolKind.PLUGIN_MANIFEST)
+                if errors:
+                    raise PackInstallError(
+                        f"插件清单无效：{relative_path}（{'；'.join(errors[:6])}）"
+                    )
+                manifests.append(document)
+    except (OSError, zipfile.BadZipFile, RuntimeError) as exc:
+        raise PackInstallError(f"无法读取插件清单：{exc}") from exc
+    if len(manifests) > 1:
+        raise PackInstallError("一个增量包只能包含一份协议 v2 插件清单")
+    return manifests[0] if manifests else None
+
+
+def _manifest_runtime_natives(
+    manifest: dict[str, Any] | None,
+) -> tuple[NativeActivation, ...]:
+    if not isinstance(manifest, dict):
+        return ()
+    runtime = manifest.get("runtime")
+    if not isinstance(runtime, dict):
+        return ()
+    raw_path = runtime.get("path")
+    if not isinstance(raw_path, str) or not raw_path:
+        return ()
+    raw_delay = runtime.get("delay_ms")
+    delay_ms = raw_delay if isinstance(raw_delay, int) and not isinstance(raw_delay, bool) else None
+    initializer = runtime.get("initializer_function")
+    normalized = raw_path.replace("\\", "/").removeprefix("mod/")
+    return _normalize_natives(
+        [f"mod/{normalized}"],
+        delay_ms,
+        optional=runtime.get("optional", True) is not False,
+        load_early=runtime.get("load_early") is True,
+        initializer_function=initializer if isinstance(initializer, str) else None,
+    )
+
+
 def _ledger_path(environment: EnvironmentSnapshot) -> Path:
     return environment.path("workspace_dir") / "state" / "installed-packs.json"
 
@@ -399,16 +463,29 @@ def build_install_plan(
     if not SEMVER_PATTERN.fullmatch(version):
         raise PackInstallError(f"版本号必须是语义化版本，例如 1.2.5：{version}")
 
-    natives = _normalize_natives(
-        list(native_paths or []),
-        delay_ms,
-        optional=native_optional,
-        load_early=load_early,
-        initializer_function=initializer_function,
-    )
     mappings = _normalize_root_mappings(extra_roots, root_mappings)
-    packages = _normalize_packages(package_specs)
     source_sha256, members = _inspect_archive(source, mappings)
+    manifest = _archive_plugin_manifest(source, mappings)
+    package_inputs = list(package_specs or [])
+    if not package_inputs and isinstance(manifest, dict):
+        for item in manifest.get("packages", []):
+            if not isinstance(item, dict):
+                continue
+            package_id = item.get("id")
+            package_path = item.get("path")
+            if isinstance(package_id, str) and isinstance(package_path, str):
+                package_inputs.append(f"{package_id}={package_path}")
+    packages = _normalize_packages(package_inputs)
+    if native_paths or delay_ms is not None or load_early or initializer_function:
+        natives = _normalize_natives(
+            list(native_paths or []),
+            delay_ms,
+            optional=native_optional,
+            load_early=load_early,
+            initializer_function=initializer_function,
+        )
+    else:
+        natives = _manifest_runtime_natives(manifest)
 
     if not environment.ready:
         missing = "、".join(status.label for status in environment.required_missing)
@@ -500,11 +577,13 @@ def build_install_plan(
             if not _is_safe_relative_path(relative_path):
                 raise PackInstallError(f"旧版文件路径不安全，无法替换：{relative_path}")
             existing_source = target_root / relative_path
+            action = str(raw_item["action"])
             if not existing_source.is_file():
+                if action == "created":
+                    continue
                 raise PackInstallError(
                     f"旧版文件不存在，无法在替换时清理：{relative_path}"
                 )
-            action = str(raw_item["action"])
             original_backup: Path | None = None
             if action == "replaced":
                 raw_backup = raw_item.get("backup")
@@ -713,8 +792,18 @@ def set_pack_enabled(
             if not hidden.is_file():
                 raise PackInstallError(f"停用区缺少插件文件：{hidden}")
             if action == "created" and destination.exists():
-                raise PackInstallError(f"目标位置已被其他文件占用：{destination}")
-            operations.append(("restore", destination, hidden, action, None))
+                if not destination.is_file():
+                    raise PackInstallError(f"目标位置已被其他文件占用：{destination}")
+                legacy_backup = (
+                    backup_root
+                    / f"legacy-disabled-{pack_id}-{uuid.uuid4().hex[:8]}"
+                    / relative_path
+                )
+                operations.append(
+                    ("restore_overwrite", destination, hidden, action, legacy_backup)
+                )
+            else:
+                operations.append(("restore", destination, hidden, action, None))
         else:
             if not destination.is_file():
                 raise PackInstallError(f"插件文件不存在，无法停用：{destination}")
@@ -738,6 +827,18 @@ def set_pack_enabled(
             hidden.parent.mkdir(parents=True, exist_ok=True)
             if kind == "restore":
                 destination.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(hidden, destination)
+                cache = artifact_cache_for(environment)
+                cache.invalidate(destination)
+                cache.invalidate(hidden)
+                undo.append((kind, destination, hidden, action, backup_path))
+            elif kind == "restore_overwrite":
+                if backup_path is None:
+                    raise PackInstallError("旧版停用文件缺少兼容备份路径")
+                backup_path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(destination, backup_path)
+                if file_sha256(destination) != file_sha256(backup_path):
+                    raise PackInstallError("旧版停用文件兼容备份校验失败")
                 os.replace(hidden, destination)
                 cache = artifact_cache_for(environment)
                 cache.invalidate(destination)
@@ -773,12 +874,19 @@ def set_pack_enabled(
             raise PackInstallError("切换启用状态后的安装账本无效：" + "；".join(errors))
         _write_ledger_atomic(ledger_path, ledger)
     except Exception:
-        for kind, destination, hidden, _action, _backup_path in reversed(undo):
-            if kind == "restore":
+        for kind, destination, hidden, _action, backup_path in reversed(undo):
+            if kind in {"restore", "restore_overwrite"}:
                 if destination.exists():
                     os.replace(destination, hidden)
                     artifact_cache_for(environment).invalidate(destination)
                     artifact_cache_for(environment).invalidate(hidden)
+                if (
+                    kind == "restore_overwrite"
+                    and backup_path is not None
+                    and backup_path.is_file()
+                ):
+                    shutil.copy2(backup_path, destination)
+                    artifact_cache_for(environment).invalidate(destination)
             else:
                 destination.unlink(missing_ok=True)
                 if hidden.exists():
@@ -1188,10 +1296,15 @@ def _write_profile_outputs(
     environment: EnvironmentSnapshot,
     ledger: dict[str, Any],
 ) -> tuple[Path, str, ActivationWriteResult]:
+    registry = build_plugin_registry(environment, ledger)
     profile_path, profile_sha256 = write_managed_profile(
         environment,
         ledger["base_profile"],
         ledger["packs"],
+        effective_pack_ids={
+            plugin.pack_id for plugin in registry.plugins if plugin.effective_enabled
+        },
+        pack_order=[plugin.pack_id for plugin in registry.plugins],
     )
     try:
         activation = write_activation_snapshot(
@@ -1199,6 +1312,7 @@ def _write_profile_outputs(
             ledger,
             profile_path=profile_path,
             profile_sha256=profile_sha256,
+            registry=registry,
         )
     except ValueError as exc:
         raise PackInstallError(str(exc)) from exc

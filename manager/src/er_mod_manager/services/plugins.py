@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import heapq
+from collections import Counter, defaultdict
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
@@ -13,6 +15,7 @@ from er_mod_manager.protocols import (
 from er_mod_manager.services.cache import ArtifactCache, artifact_cache_for
 from er_mod_manager.services.environment import EnvironmentSnapshot
 from er_mod_manager.services.plugin_schemas import PluginConfigSchema, PluginSchemaError
+from er_mod_manager.services.semver import SemVerError, satisfies
 
 Severity = Literal["error", "warning", "info"]
 PLUGIN_MANIFEST_DIRECTORY = "mod/plugins/"
@@ -52,6 +55,9 @@ class PluginDescriptor:
     pack_id: str
     name: str
     version: str
+    series: str | None
+    subseries: Literal["better", "worse"] | None
+    abi_version: int | None
     enabled: bool
     locked: bool
     source_file: str
@@ -166,10 +172,15 @@ def _inspect_pack(
         and _is_manifest_candidate(item["path"])
     )
     if not manifest_candidates:
+        name = str(pack.get("name", pack_id))
+        series, subseries = _series_metadata(pack, manifest=None, name=name)
         return PluginDescriptor(
             pack_id=pack_id,
-            name=str(pack.get("name", pack_id)),
+            name=name,
             version=str(pack.get("version", "0.0.0")),
+            series=series,
+            subseries=subseries,
+            abi_version=None,
             enabled=enabled,
             locked=locked,
             source_file=source_file,
@@ -370,13 +381,20 @@ def _inspect_pack(
         dict(item) for item in manifest.get("dependencies", []) if isinstance(item, dict)
     )
     capabilities = tuple(str(item) for item in manifest.get("capabilities", []))
+    name = str(pack.get("name", manifest["name"]))
+    series, subseries = _series_metadata(pack, manifest=manifest, name=name)
+    raw_abi_version = manifest.get("abi_version")
+    abi_version = raw_abi_version if isinstance(raw_abi_version, int) else None
     status: Literal["plugin", "legacy", "invalid"] = (
         "invalid" if any(item.severity == "error" for item in diagnostics) else "plugin"
     )
     return PluginDescriptor(
         pack_id=pack_id,
-        name=str(pack.get("name", manifest["name"])),
+        name=name,
         version=str(pack.get("version", manifest["version"])),
+        series=series,
+        subseries=subseries,
+        abi_version=abi_version,
         enabled=enabled,
         locked=locked,
         source_file=source_file,
@@ -410,10 +428,15 @@ def _invalid_descriptor(
     source = pack.get("source", {})
     source_file = str(source.get("file_name", "")) if isinstance(source, dict) else ""
     source_sha256 = str(source.get("sha256", "")) if isinstance(source, dict) else ""
+    name = str(pack.get("name", pack["id"]))
+    series, subseries = _series_metadata(pack, manifest=None, name=name)
     return PluginDescriptor(
         pack_id=str(pack["id"]),
-        name=str(pack.get("name", pack["id"])),
+        name=name,
         version=str(pack.get("version", "0.0.0")),
+        series=series,
+        subseries=subseries,
+        abi_version=None,
         enabled=pack.get("enabled", True) is not False,
         locked=pack.get("locked") is True,
         source_file=source_file,
@@ -440,26 +463,32 @@ def _invalid_descriptor(
 def _resolve_dependencies(
     plugins: tuple[PluginDescriptor, ...],
 ) -> tuple[PluginDescriptor, ...]:
-    core_by_activation = {
-        plugin.activation_id: plugin
+    plugin_id_counts = Counter(
+        plugin.plugin_id for plugin in plugins if plugin.plugin_id is not None
+    )
+    activation_counts = Counter(
+        plugin.activation_id
         for plugin in plugins
-        if plugin.status != "legacy" and plugin.activation_kind == "core"
-    }
-    plugin_id_counts: dict[str, int] = {}
-    activation_counts: dict[str, int] = {}
-    for plugin in plugins:
-        if plugin.plugin_id:
-            plugin_id_counts[plugin.plugin_id] = plugin_id_counts.get(plugin.plugin_id, 0) + 1
-        if plugin.activation_kind != "legacy":
-            activation_counts[plugin.activation_id] = (
-                activation_counts.get(plugin.activation_id, 0) + 1
-            )
+        if plugin.activation_kind != "legacy"
+    )
+    by_plugin_id: dict[str, list[int]] = defaultdict(list)
+    cores_by_activation: dict[str, list[int]] = defaultdict(list)
+    for index, plugin in enumerate(plugins):
+        if plugin.plugin_id is not None:
+            by_plugin_id[plugin.plugin_id].append(index)
+        if plugin.status != "legacy" and plugin.activation_kind == "core":
+            cores_by_activation[plugin.activation_id].append(index)
 
-    resolved: list[PluginDescriptor] = []
-    for plugin in plugins:
-        diagnostics = list(plugin.diagnostics)
-        effective_enabled = plugin.enabled
-        if plugin.plugin_id and plugin_id_counts.get(plugin.plugin_id, 0) > 1:
+    diagnostics_by_index: dict[int, list[PluginDiagnostic]] = {
+        index: list(plugin.diagnostics) for index, plugin in enumerate(plugins)
+    }
+    mandatory_dependencies: dict[int, set[int]] = {
+        index: set() for index in range(len(plugins))
+    }
+
+    for index, plugin in enumerate(plugins):
+        diagnostics = diagnostics_by_index[index]
+        if plugin.plugin_id and plugin_id_counts[plugin.plugin_id] > 1:
             diagnostics.append(
                 PluginDiagnostic(
                     "error",
@@ -469,7 +498,7 @@ def _resolve_dependencies(
             )
         if (
             plugin.activation_kind != "legacy"
-            and activation_counts.get(plugin.activation_id, 0) > 1
+            and activation_counts[plugin.activation_id] > 1
         ):
             diagnostics.append(
                 PluginDiagnostic(
@@ -478,41 +507,335 @@ def _resolve_dependencies(
                     f"多个插件声明了相同激活 ID：{plugin.activation_id}",
                 )
             )
-        if plugin.activation_kind == "module" and plugin.requires_core:
-            core = core_by_activation.get(plugin.requires_core)
-            if core is None:
-                diagnostics.append(
-                    PluginDiagnostic(
-                        "error",
-                        "core.missing",
-                        f"模块依赖的 core 激活项不存在：{plugin.requires_core}",
+        if plugin.activation_kind == "module":
+            core_plugin_id = _resolve_core_dependency(
+                index,
+                plugin,
+                plugins,
+                cores_by_activation.get(plugin.requires_core or "", []),
+                diagnostics,
+                mandatory_dependencies,
+            )
+        else:
+            core_plugin_id = None
+        for dependency in plugin.dependencies:
+            if (
+                dependency.get("optional") is not True
+                and core_plugin_id is not None
+                and str(dependency.get("id")) == core_plugin_id
+            ):
+                continue
+            target_index = _resolve_manifest_dependency(
+                plugin,
+                dependency,
+                plugins,
+                by_plugin_id,
+                diagnostics,
+            )
+            if target_index is not None and dependency.get("optional") is not True:
+                mandatory_dependencies[index].add(target_index)
+
+    ordered_indices = _topological_order(
+        plugins,
+        mandatory_dependencies,
+        diagnostics_by_index,
+    )
+
+    effective_by_index: dict[int, bool] = {}
+    resolved_by_index: dict[int, PluginDescriptor] = {}
+    for index in ordered_indices:
+        plugin = plugins[index]
+        diagnostics = diagnostics_by_index[index]
+        effective_enabled = (
+            plugin.enabled
+            and plugin.status != "invalid"
+            and not any(item.severity == "error" for item in diagnostics)
+        )
+        for dependency_index in sorted(mandatory_dependencies[index]):
+            dependency = plugins[dependency_index]
+            if effective_by_index.get(dependency_index) is False:
+                code = "core.disabled" if (
+                    plugin.activation_kind == "module"
+                    and dependency.activation_kind == "core"
+                    and dependency.activation_id == plugin.requires_core
+                ) else "dependency.blocked"
+                if not any(item.code == code for item in diagnostics):
+                    diagnostics.append(
+                        PluginDiagnostic(
+                            "warning" if plugin.enabled else "info",
+                            code,
+                            f"依赖项当前未生效：{dependency.name}",
+                        )
                     )
-                )
                 effective_enabled = False
-            elif not core.enabled:
-                diagnostics.append(
-                    PluginDiagnostic(
-                        "warning" if plugin.enabled else "info",
-                        "core.disabled",
-                        f"模块依赖的 core 当前已停用：{core.name}",
-                    )
-                )
-                effective_enabled = False
-            else:
-                effective_enabled = plugin.enabled
         if any(item.severity == "error" for item in diagnostics):
             effective_enabled = False
-        resolved.append(
-            replace(
-                plugin,
-                effective_enabled=effective_enabled,
-                diagnostics=tuple(diagnostics),
-                status="invalid"
-                if any(item.severity == "error" for item in diagnostics)
-                else plugin.status,
+        resolved_by_index[index] = replace(
+            plugin,
+            effective_enabled=effective_enabled,
+            diagnostics=tuple(dict.fromkeys(diagnostics)),
+            status="invalid"
+            if any(item.severity == "error" for item in diagnostics)
+            else plugin.status,
+        )
+        effective_by_index[index] = effective_enabled
+    return tuple(resolved_by_index[index] for index in ordered_indices)
+
+
+def _resolve_core_dependency(
+    plugin_index: int,
+    plugin: PluginDescriptor,
+    plugins: tuple[PluginDescriptor, ...],
+    core_indices: list[int],
+    diagnostics: list[PluginDiagnostic],
+    mandatory_dependencies: dict[int, set[int]],
+) -> str | None:
+    if plugin.requires_core is None:
+        diagnostics.append(
+            PluginDiagnostic(
+                "error",
+                "core.requires_missing",
+                "module 清单必须声明 activation.requires_core",
             )
         )
-    return tuple(resolved)
+        return None
+    if not core_indices:
+        diagnostics.append(
+            PluginDiagnostic(
+                "error",
+                "core.missing",
+                f"模块依赖的 core 激活项不存在：{plugin.requires_core}",
+            )
+        )
+        return None
+    if len(core_indices) > 1:
+        diagnostics.append(
+            PluginDiagnostic(
+                "error",
+                "core.ambiguous",
+                f"多个 core 声明了相同激活 ID：{plugin.requires_core}",
+            )
+        )
+        return None
+    core_index = core_indices[0]
+    core = plugins[core_index]
+    mandatory_dependencies[plugin_index].add(core_index)
+    if not core.enabled:
+        diagnostics.append(
+            PluginDiagnostic(
+                "warning" if plugin.enabled else "info",
+                "core.disabled",
+                f"模块依赖的 core 当前已停用：{core.name}",
+            )
+        )
+    if core.abi_version is not None:
+        if plugin.abi_version is None:
+            diagnostics.append(
+                PluginDiagnostic(
+                    "error",
+                    "core.abi_required",
+                    f"模块必须声明 ABI 版本以匹配 Core ABI {core.abi_version}",
+                )
+            )
+        elif plugin.abi_version != core.abi_version:
+            diagnostics.append(
+                PluginDiagnostic(
+                    "error",
+                    "core.abi_mismatch",
+                    f"模块 ABI {plugin.abi_version} 与 Core ABI {core.abi_version} 不兼容",
+                )
+            )
+    elif plugin.abi_version is not None:
+        diagnostics.append(
+            PluginDiagnostic(
+                "error",
+                "core.abi_missing",
+                f"Core 未声明模块 ABI {plugin.abi_version} 的兼容版本",
+            )
+        )
+    if core.plugin_id:
+        dependency = next(
+            (
+                item
+                for item in plugin.dependencies
+                if str(item.get("id")) == core.plugin_id and item.get("optional") is not True
+            ),
+            None,
+        )
+        if dependency is not None:
+            _check_version_bounds(
+                plugin,
+                core,
+                dependency,
+                diagnostics,
+                code_prefix="core",
+            )
+    return core.plugin_id
+
+
+def _resolve_manifest_dependency(
+    plugin: PluginDescriptor,
+    dependency: dict[str, Any],
+    plugins: tuple[PluginDescriptor, ...],
+    by_plugin_id: dict[str, list[int]],
+    diagnostics: list[PluginDiagnostic],
+) -> int | None:
+    dependency_id = str(dependency.get("id"))
+    optional = dependency.get("optional") is True
+    target_indices = by_plugin_id.get(dependency_id, [])
+    if not target_indices:
+        if not optional:
+            diagnostics.append(
+                PluginDiagnostic(
+                    "error",
+                    "dependency.missing",
+                    f"缺少必需依赖：{dependency_id}",
+                )
+            )
+        return None
+    if len(target_indices) > 1:
+        diagnostics.append(
+            PluginDiagnostic(
+                "error" if not optional else "warning",
+                "dependency.ambiguous",
+                f"依赖的插件 ID 存在多个包：{dependency_id}",
+            )
+        )
+        return None
+    target_index = target_indices[0]
+    target = plugins[target_index]
+    _check_version_bounds(
+        plugin,
+        target,
+        dependency,
+        diagnostics,
+        code_prefix="dependency",
+        optional=optional,
+    )
+    if not optional:
+        if target.status == "invalid":
+            diagnostics.append(
+                PluginDiagnostic(
+                    "error",
+                    "dependency.invalid",
+                    f"必需依赖当前无效：{target.name}",
+                )
+            )
+        elif not target.enabled:
+            diagnostics.append(
+                PluginDiagnostic(
+                    "warning" if plugin.enabled else "info",
+                    "dependency.disabled",
+                    f"必需依赖当前已停用：{target.name}",
+                )
+            )
+    return target_index
+
+
+def _check_version_bounds(
+    plugin: PluginDescriptor,
+    target: PluginDescriptor,
+    dependency: dict[str, Any],
+    diagnostics: list[PluginDiagnostic],
+    *,
+    code_prefix: str,
+    optional: bool = False,
+) -> None:
+    raw_minimum = dependency.get("min_version")
+    raw_maximum = dependency.get("max_version")
+    minimum = str(raw_minimum) if isinstance(raw_minimum, str) else None
+    maximum = str(raw_maximum) if isinstance(raw_maximum, str) else None
+    if minimum is None and maximum is None:
+        return
+    try:
+        compatible = satisfies(target.version, minimum=minimum, maximum=maximum)
+    except SemVerError as exc:
+        diagnostics.append(
+            PluginDiagnostic(
+                "error",
+                f"{code_prefix}.version_invalid",
+                f"依赖版本约束无效：{exc}",
+            )
+        )
+        return
+    if compatible:
+        return
+    bounds = []
+    if minimum is not None:
+        bounds.append(f">= {minimum}")
+    if maximum is not None:
+        bounds.append(f"<= {maximum}")
+    diagnostics.append(
+        PluginDiagnostic(
+            "warning" if optional else "error",
+            f"{code_prefix}.version_mismatch",
+            f"{target.name} {target.version} 不满足 {' '.join(bounds)}",
+        )
+    )
+
+
+def _topological_order(
+    plugins: tuple[PluginDescriptor, ...],
+    mandatory_dependencies: dict[int, set[int]],
+    diagnostics_by_index: dict[int, list[PluginDiagnostic]],
+) -> list[int]:
+    dependents: dict[int, set[int]] = defaultdict(set)
+    indegree = {index: len(mandatory_dependencies[index]) for index in range(len(plugins))}
+    for index, dependencies in mandatory_dependencies.items():
+        for dependency_index in dependencies:
+            dependents[dependency_index].add(index)
+    ready = [(index, plugins[index].pack_id) for index, value in indegree.items() if value == 0]
+    heapq.heapify(ready)
+    ordered: list[int] = []
+    while ready:
+        index, _pack_id = heapq.heappop(ready)
+        ordered.append(index)
+        for dependent in sorted(dependents.get(index, ())):
+            indegree[dependent] -= 1
+            if indegree[dependent] == 0:
+                heapq.heappush(ready, (dependent, plugins[dependent].pack_id))
+    if len(ordered) == len(plugins):
+        return ordered
+    cycle_indices = [index for index, degree in indegree.items() if degree > 0]
+    for index in cycle_indices:
+        diagnostics_by_index[index].append(
+            PluginDiagnostic(
+                "error",
+                "dependency.cycle",
+                f"依赖图存在循环，无法确定加载顺序：{plugins[index].pack_id}",
+            )
+        )
+    return ordered + sorted(
+        cycle_indices,
+        key=lambda index: plugins[index].pack_id,
+    )
+
+
+def _series_metadata(
+    pack: dict[str, Any],
+    *,
+    manifest: dict[str, Any] | None,
+    name: str,
+) -> tuple[str | None, Literal["better", "worse"] | None]:
+    raw = manifest.get("series") if isinstance(manifest, dict) else None
+    if not isinstance(raw, dict):
+        raw = pack.get("series") if isinstance(pack.get("series"), dict) else None
+    if isinstance(raw, dict):
+        series_id = raw.get("id")
+        subseries = raw.get("subseries")
+        if isinstance(series_id, str) and (
+            subseries is None or subseries in ("better", "worse")
+        ):
+            return series_id, subseries
+    series_id = pack.get("series") if isinstance(pack.get("series"), str) else None
+    subseries = pack.get("subseries")
+    if series_id is not None and subseries in ("better", "worse"):
+        return series_id, subseries
+    if name.startswith("更好的体验"):
+        return "experience", "better"
+    if name.startswith("更坏的体验"):
+        return "experience", "worse"
+    return None, None
 
 
 def _pack_mod_root(environment: EnvironmentSnapshot, pack: dict[str, Any]) -> Path:

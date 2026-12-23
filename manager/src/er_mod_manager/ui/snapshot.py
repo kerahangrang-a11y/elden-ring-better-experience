@@ -11,6 +11,10 @@ from er_mod_manager.services.environment import (
     SettingsError,
     load_environment,
 )
+from er_mod_manager.services.experience_coop import (
+    ExperienceCoopSnapshot,
+    build_experience_coop_snapshot,
+)
 from er_mod_manager.services.installer import (
     PackDeletionResult,
     PackInstallError,
@@ -40,11 +44,13 @@ class WindowSnapshot:
     profiles: tuple[Me3Profile, ...] = ()
     pack_ledger: dict[str, Any] | None = None
     plugin_registry: PluginRegistry | None = None
+    coop_snapshot: ExperienceCoopSnapshot | None = None
     launch_entries: LaunchEntrySnapshot | None = None
     storage_inventory: StorageInventory | None = None
     fatal_error: str | None = None
     ledger_error: str | None = None
     plugin_error: str | None = None
+    coop_error: str | None = None
     launch_error: str | None = None
     storage_error: str | None = None
 
@@ -76,6 +82,16 @@ def load_window_snapshot(config_path: Path) -> WindowSnapshot:
         except (OSError, ValueError) as exc:
             plugin_error = str(exc)
 
+    coop_snapshot: ExperienceCoopSnapshot | None = None
+    coop_error: str | None = None
+    try:
+        coop_snapshot = build_experience_coop_snapshot(
+            environment,
+            plugin_registry,
+        )
+    except (OSError, ValueError) as exc:
+        coop_error = str(exc)
+
     launch_entries: LaunchEntrySnapshot | None = None
     launch_error: str | None = None
     try:
@@ -100,10 +116,12 @@ def load_window_snapshot(config_path: Path) -> WindowSnapshot:
         profiles=profiles,
         pack_ledger=pack_ledger,
         plugin_registry=plugin_registry,
+        coop_snapshot=coop_snapshot,
         launch_entries=launch_entries,
         storage_inventory=storage_inventory,
         ledger_error=ledger_error,
         plugin_error=plugin_error,
+        coop_error=coop_error,
         launch_error=launch_error,
         storage_error=storage_error,
     )

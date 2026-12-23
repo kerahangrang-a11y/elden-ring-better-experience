@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -113,6 +115,34 @@ class PluginConfigSchema:
         except OSError as exc:
             raise PluginSchemaError(f"无法计算配置 schema 哈希 {path}: {exc}") from exc
         return cls._from_document(path, digest, document)
+
+    @classmethod
+    def from_document(
+        cls,
+        path: Path,
+        document: dict[str, Any],
+        *,
+        expected_plugin_id: str | None = None,
+        digest: str | None = None,
+    ) -> PluginConfigSchema:
+        errors = validate_data(document, ProtocolKind.PLUGIN_CONFIG)
+        if errors:
+            raise PluginSchemaError(f"配置 schema 无效 {path}: {'；'.join(errors[:4])}")
+        plugin_id = str(document["plugin_id"])
+        if expected_plugin_id is not None and plugin_id != expected_plugin_id:
+            raise PluginSchemaError(
+                f"配置 schema 的 plugin_id={plugin_id} 与插件清单 {expected_plugin_id} 不一致"
+            )
+        document_digest = digest
+        if document_digest is None:
+            encoded = json.dumps(
+                document,
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+            document_digest = hashlib.sha256(encoded).hexdigest()
+        return cls._from_document(path, document_digest, document)
 
     @classmethod
     def _from_document(
@@ -248,8 +278,6 @@ class PluginConfigSchema:
 
 
 def _direct_sha256(path: Path) -> str:
-    import hashlib
-
     digest = hashlib.sha256()
     with path.open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
