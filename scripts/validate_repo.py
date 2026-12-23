@@ -71,6 +71,8 @@ REQUIRED_FILES = [
     "start-better-experience.cmd",
     "manifest/bundle-v0.98.0.json",
     "manifest/bundle-v1.02.0.json",
+    "manifest/bundle-v1.03.0.json",
+    "manifest/bundle-v1.04.0.json",
     "manager/.gitignore",
     "manager/README.md",
     "manager/pyproject.toml",
@@ -81,6 +83,10 @@ REQUIRED_FILES = [
     "manager/schemas/plugin-config.schema.json",
     "manager/src/er_mod_manager/cli.py",
     "manager/src/er_mod_manager/services/activations.py",
+    "manager/src/er_mod_manager/services/experience_coop.py",
+    "manager/src/er_mod_manager/services/experience_migration.py",
+    "manager/src/er_mod_manager/services/release_bundles.py",
+    "manager/src/er_mod_manager/services/workspace_rebind.py",
     "manager/src/er_mod_manager/ui/app.py",
     "manager/启动管理器.cmd",
 ]
@@ -122,6 +128,86 @@ def read_json_object(path: Path, errors: list[str]) -> dict[str, object] | None:
 def fail(message: str) -> None:
     print(f"FAIL: {message}")
     raise SystemExit(1)
+
+
+def validate_release_manifest(
+    path: Path,
+    *,
+    bundle_version: str,
+    expected_versions: dict[str, str],
+    expected_assets: set[str],
+    require_manager_metadata: bool,
+    errors: list[str],
+) -> None:
+    manifest = read_json_object(path, errors)
+    if manifest is None:
+        return
+    prefix = f"manifest {bundle_version}"
+    if manifest.get("bundle_version") != bundle_version:
+        errors.append(f"{prefix} bundle_version is not {bundle_version}")
+    if manifest.get("distribution", {}).get("custom_mod_manager_required") is not False:
+        errors.append(f"{prefix} must state that no custom mod manager is required")
+
+    if require_manager_metadata:
+        manager = manifest.get("optional_manager")
+        if not isinstance(manager, dict):
+            errors.append(f"{prefix} is missing optional_manager metadata")
+        else:
+            expected_manager = {
+                "included": True,
+                "source_path": "manager/",
+                "version": "0.1.0",
+                "source_only": True,
+                "runtime_dependency": False,
+                "requires_me3": True,
+                "bundled_me3": False,
+                "requires_python": ">=3.12",
+                "requires_uv": True,
+            }
+            for key, value in expected_manager.items():
+                if manager.get(key) != value:
+                    errors.append(f"{prefix} optional_manager.{key} must be {value!r}")
+
+    components = manifest.get("components")
+    if not isinstance(components, list):
+        errors.append(f"{prefix} components must be a list")
+    else:
+        component_versions = {
+            item.get("id"): item.get("version")
+            for item in components
+            if isinstance(item, dict)
+        }
+        for component_id, expected_version in expected_versions.items():
+            if component_versions.get(component_id) != expected_version:
+                errors.append(
+                    f"{prefix} version mismatch for {component_id}: "
+                    f"expected {expected_version}"
+                )
+
+    withheld = manifest.get("withheld")
+    withheld_ids = {
+        item.get("id") for item in withheld if isinstance(item, dict)
+    } if isinstance(withheld, list) else set()
+    for withheld_id in (
+        "better-exp-persistent-buffs",
+        "better-exp-infinite-weapon-buffs",
+    ):
+        if withheld_id not in withheld_ids:
+            errors.append(f"{prefix} is missing withheld record: {withheld_id}")
+
+    main_release = manifest.get("main_release")
+    if not isinstance(main_release, dict):
+        errors.append(f"{prefix} main_release must be an object")
+        return
+    if main_release.get("tag") != f"v{bundle_version}":
+        errors.append(f"{prefix} main_release.tag is not v{bundle_version}")
+    assets = main_release.get("assets")
+    if not isinstance(assets, list):
+        errors.append(f"{prefix} main_release.assets must be a list")
+    else:
+        missing_assets = sorted(expected_assets - set(assets))
+        if missing_assets:
+            errors.append(f"{prefix} is missing release assets: {missing_assets}")
 
 
 def main() -> int:
@@ -175,77 +261,79 @@ def main() -> int:
             if manifest.get("distribution", {}).get("custom_mod_manager_required") is not False:
                 errors.append("historical manifest must state that no custom mod manager is required")
 
-    current_manifest_path = ROOT / "manifest" / "bundle-v1.02.0.json"
-    if current_manifest_path.is_file():
-        manifest = read_json_object(current_manifest_path, errors)
-        if manifest is not None:
-            if manifest.get("bundle_version") != "1.02.0":
-                errors.append("current manifest bundle_version is not 1.02.0")
-            if manifest.get("distribution", {}).get("custom_mod_manager_required") is not False:
-                errors.append("current manifest must state that no custom mod manager is required")
-
-            manager = manifest.get("optional_manager")
-            if not isinstance(manager, dict):
-                errors.append("current manifest is missing optional_manager metadata")
-            else:
-                if manager.get("included") is not True:
-                    errors.append("optional manager must be marked as included")
-                if manager.get("source_path") != "manager/":
-                    errors.append("optional manager source_path must be manager/")
-                if manager.get("version") != "0.1.0":
-                    errors.append("optional manager version must be 0.1.0")
-                if manager.get("source_only") is not True:
-                    errors.append("optional manager must be marked source_only")
-                if manager.get("runtime_dependency") is not False:
-                    errors.append("optional manager must not be a runtime dependency")
-                if manager.get("requires_me3") is not True:
-                    errors.append("optional manager must document its me3 runtime dependency")
-                if manager.get("bundled_me3") is not False:
-                    errors.append("optional manager must state that me3 is not bundled")
-                if manager.get("requires_python") != ">=3.12":
-                    errors.append("optional manager must document Python 3.12 or newer")
-                if manager.get("requires_uv") is not True:
-                    errors.append("optional manager must document its uv requirement")
-
-            components = manifest.get("components")
-            if not isinstance(components, list):
-                errors.append("current manifest components must be a list")
-            else:
-                component_versions = {
-                    item.get("id"): item.get("version")
-                    for item in components
-                    if isinstance(item, dict)
-                }
-                expected_versions = {
-                    "better-exp-spirit-ash-contract": "1.0.10",
-                    "better-exp-boss-reinforcements": "1.2.17",
-                    "better-exp-boss-priority-plans": "1.0.1",
-                    "better-exp-spirit-ash-attraction": "1.0.13",
-                    "better-exp-enemy-health-balance": "1.1.0",
-                }
-                for component_id, expected_version in expected_versions.items():
-                    if component_versions.get(component_id) != expected_version:
-                        errors.append(
-                            f"current manifest version mismatch for {component_id}: "
-                            f"expected {expected_version}"
-                        )
-
-            main_release = manifest.get("main_release")
-            assets = main_release.get("assets") if isinstance(main_release, dict) else None
-            if not isinstance(assets, list):
-                errors.append("current manifest main_release.assets must be a list")
-            else:
-                expected_assets = {
-                    "WorseExperience-BossReinforcements-v1.2.17.zip",
-                    "WorseExperience-BossPriorityPlans-v1.0.1.zip",
-                    "WorseExperience-SpiritAshAttraction-v1.0.13.zip",
-                    "BetterExperience-SpiritAshContract-v1.0.10.zip",
-                    "package-index.json",
-                    "SHA256SUMS.txt",
-                }
-                missing_assets = sorted(expected_assets - set(assets))
-                if missing_assets:
-                    errors.append(f"current manifest is missing release assets: {missing_assets}")
+    validate_release_manifest(
+        ROOT / "manifest" / "bundle-v1.02.0.json",
+        bundle_version="1.02.0",
+        expected_versions={
+            "better-exp-spirit-ash-contract": "1.0.10",
+            "better-exp-boss-reinforcements": "1.2.17",
+            "better-exp-boss-priority-plans": "1.0.1",
+            "better-exp-spirit-ash-attraction": "1.0.13",
+            "better-exp-enemy-health-balance": "1.1.0",
+        },
+        expected_assets={
+            "WorseExperience-BossReinforcements-v1.2.17.zip",
+            "WorseExperience-BossPriorityPlans-v1.0.1.zip",
+            "WorseExperience-SpiritAshAttraction-v1.0.13.zip",
+            "BetterExperience-SpiritAshContract-v1.0.10.zip",
+            "package-index.json",
+            "SHA256SUMS.txt",
+        },
+        require_manager_metadata=True,
+        errors=errors,
+    )
+    validate_release_manifest(
+        ROOT / "manifest" / "bundle-v1.03.0.json",
+        bundle_version="1.03.0",
+        expected_versions={
+            "better-exp-core": "1.0.1",
+            "better-exp-enemy-health-balance": "1.2.1",
+            "better-exp-spirit-ash-contract": "1.1.1",
+            "better-exp-boss-reinforcements": "2.0.3",
+            "better-exp-boss-priority-plans": "1.1.3",
+            "better-exp-ash-encounters": "1.0.2",
+        },
+        expected_assets={
+            "BetterExperience-Public-Bundle-v1.03.0.zip",
+            "BetterExperience-Public-Update-v1.03.0-from-v1.02.0.zip",
+            "BetterExperience-Public-Bundle-v1.03.0.release-manifest.json",
+            "BetterExperience-Public-Bundle-v1.03.0.package-index.json",
+            "BetterExperience-Public-Update-v1.03.0-from-v1.02.0.release-manifest.json",
+            "BetterExperience-Public-Update-v1.03.0-from-v1.02.0.package-index.json",
+            "LICENSE",
+            "THIRD_PARTY_NOTICES.md",
+            "AI_DISCLOSURE.md",
+            "SHA256SUMS.txt",
+        },
+        require_manager_metadata=True,
+        errors=errors,
+    )
+    validate_release_manifest(
+        ROOT / "manifest" / "bundle-v1.04.0.json",
+        bundle_version="1.04.0",
+        expected_versions={
+            "better-exp-core": "1.1.0",
+            "better-exp-enemy-health-balance": "1.3.0",
+            "better-exp-spirit-ash-contract": "1.1.1",
+            "better-exp-boss-reinforcements": "2.1.0",
+            "better-exp-boss-priority-plans": "1.2.0",
+            "better-exp-ash-encounters": "1.1.0",
+        },
+        expected_assets={
+            "BetterExperience-Public-Bundle-v1.04.0.zip",
+            "BetterExperience-Public-Update-v1.04.0-from-v1.03.0.zip",
+            "BetterExperience-Public-Bundle-v1.04.0.release-manifest.json",
+            "BetterExperience-Public-Bundle-v1.04.0.package-index.json",
+            "BetterExperience-Public-Update-v1.04.0-from-v1.03.0.release-manifest.json",
+            "BetterExperience-Public-Update-v1.04.0-from-v1.03.0.package-index.json",
+            "LICENSE",
+            "THIRD_PARTY_NOTICES.md",
+            "AI_DISCLOSURE.md",
+            "SHA256SUMS.txt",
+        },
+        require_manager_metadata=True,
+        errors=errors,
+    )
 
     readme = ROOT / "README.md"
     if readme.is_file() and "Codex" not in readme.read_text(encoding="utf-8"):

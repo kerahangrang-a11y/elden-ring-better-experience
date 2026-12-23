@@ -17,16 +17,17 @@
 - 安装前请完整备份存档；不要覆盖根目录 `Game/regulation.bin`；本系列不保证与所有整合包、DLL、地图或画质模组兼容。
 - 本项目与 FromSoftware、Bandai Namco、Convergence、me3、Seamless Co-op 或其维护者无隶属关系。
 
-## 当前组件
+## v1.03.0 当前组件
 
 | 组件 | 当前版本 | 公开内容 |
 |---|---:|---|
-| [Spirit Ash Contract](components/spirit-ash-contract/README.md) | 1.0.10 | 原生 DLL/INI + 源码；基于 ArialSenki/Multiple Spirit Ashes（MIT/Apache） |
-| [更坏的体验：首领动态增援](components/boss-reinforcements/README.md) | 1.2.17 | 协议 v2 核心 DLL/INI 与源码；基于 ArialSenki/NpcSpawner（MIT/Apache） |
-| 更坏的体验：重点首领顺序刷怪方案 | 1.0.1 | 协议 v2 可选模块 `BetterExperience.BossReinforcements.Plans.ini` |
-| 更坏的体验：骨灰随行吸引敌人平衡补丁 | 1.0.13 | 协议 v2 可选模块 `BetterExperience.SpiritAshAttraction.ini` |
+| Experience Core | 1.0.1 | 体验系列共享运行时；ABI 1、激活校验、配置与模块生命周期 |
+| [Enemy Health Balance](components/enemy-health-balance/README.md) | 1.2.1 | 公开原生包；普通敌人生命增强 |
+| [Spirit Ash Contract](components/spirit-ash-contract/README.md) | 1.1.1 | 公开原生包；骨灰永续与契约 |
+| [更坏的体验：首领动态增援](components/boss-reinforcements/README.md) | 2.0.3 | 公开原生包；Boss 动态增援与余威残影 |
+| 更坏的体验：重点首领顺序刷怪方案 | 1.1.3 | 公开原生包；独立 A/B/C 顺序方案 |
+| 更坏的体验：骨灰遭遇 | 1.0.2 | 公开原生包；非 Boss 区域由骨灰触发的独立遭遇 |
 | [ER Mod Manager](manager/README.md) | 0.1.0 | 可选的离线 me3 管理器源码；协议 v2、独立启停、schema 配置、启动入口和备份归档管理 |
-| [Enemy Health Balance](components/enemy-health-balance/README.md) | 1.1.0 | 原生 DLL/INI + 源码；思路参考 ArialSenki/NativeTweaks（MIT） |
 | [Death Runes](components/death-runes/README.md) | 1.0.0 | HKS 模块与 hook 源码；不发布修改后的 Convergence 基础脚本 |
 | [Great Rune Lantern](components/greatrune-lantern/README.md) | 1.0.0 | 已停用的 legacy HKS 源码；不发布基础脚本 |
 | [Keep Statuses](components/keep-statuses/README.md) | 1.0.0 | 已停用的 legacy HKS 源码；不发布基础脚本 |
@@ -43,7 +44,22 @@
 
 详见 [docs/not-published.md](docs/not-published.md)。
 
-## 安装：1.02 协议 v2 包（管理器可选）
+## 当前安装：v1.03.0 发布包（管理器可选）
+
+`v1.03.0` 发布公开六组件完整包 `BetterExperience-Public-Bundle-v1.03.0.zip`，以及从正式 `v1.02.0` 基线升级的 `BetterExperience-Public-Update-v1.03.0-from-v1.02.0.zip`。公开包不包含 `PersistentBuffs`、`InfiniteWeaponBuffs` 或游戏派生 Cameo Intel 数据。
+
+使用可选管理器验证并事务安装：
+
+```powershell
+cd manager
+uv sync --extra gui
+uv run er-mod-manager release-verify "<zip>" --json
+uv run er-mod-manager release-install "<zip>" --config "<manager.toml>" --apply --json
+```
+
+不带 `--apply` 时只预览、不写目标根；正式升级会校验基线、创建回滚快照、保留用户 INI 值、重建 managed profile 与激活快照，失败时回滚，重复执行同一升级为幂等无操作。纯 me3 用户应参考 [profile-snippet.me3](profile-snippet.me3)，保持 `BetterExperience.Core.dll` 最先加载且 `load_early = true`；旧 `SpiritAshAttraction` 包由 `AshEncounters` 取代。
+
+## 历史安装：v1.02.0 协议 v2 包（管理器可选）
 
 当前 `v1.02.0` Release 提供 Boss 增援核心、重点方案、骨灰随行吸引三个协议 v2 管理器包，以及补齐到 `1.0.10` 的 Spirit Ash Contract。管理器不是运行依赖：需要独立启停、schema 可视化配置和激活状态校验时使用 `manager/`；不使用管理器时仍可通过标准 me3 profile 加载原生 DLL。
 
@@ -76,7 +92,7 @@ me3.exe launch --profile "<base-profile.me3>" ^
 
 ## 历史版本
 
-`v1.02.0` 是最新公开版本。`v0.98.0` 和 `v0.98.0-history` 继续保留可安全公开的历史 DLL/INI 快照；这些包是二进制快照，不代表完整源码历史。详见 [docs/historical-releases.md](docs/historical-releases.md)。
+`v1.03.0` 是最新公开版本，`v1.02.0`、`v0.98.0` 和 `v0.98.0-history` 继续保留为历史发布；这些历史包不代表完整源码历史。详见 [docs/historical-releases.md](docs/historical-releases.md)。
 
 ## 上游来源、许可与第三方声明
 
@@ -97,6 +113,8 @@ me3.exe launch --profile "<base-profile.me3>" ^
 - [历史版本说明](docs/historical-releases.md)
 - [管理器说明](manager/README.md)
 - [1.02 发布清单](manifest/bundle-v1.02.0.json)
+- [1.03 发布清单](manifest/bundle-v1.03.0.json)
+- [v1.03.0 发布说明](docs/releases/v1.03.0.md)
 - [暂未公开组件及原因](docs/not-published.md)
 - [AI 开发声明](AI_DISCLOSURE.md)
 - [第三方声明](THIRD_PARTY_NOTICES.md)

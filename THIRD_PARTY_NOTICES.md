@@ -7,7 +7,7 @@ The original Better Experience code is provided under the repository-level MIT L
 - Upstream: [ArialSenki/Multiple Spirit Ashes](https://github.com/ArialSenki/MultipleSpiritAshes)
 - License: MIT OR Apache-2.0
 - Local baseline: derived from the upstream source snapshot associated with commit `2b76cc3fe18025a957e3c1fce9349b517549d0d0`; upstream project version at time of audit: 1.0.7.
-- Public release status: the `v1.02.0` release asset is aligned with local version `1.0.10`.
+- Public release status: `v1.03.0` and `v1.04.0` publish local version `1.1.1`; the `v1.02.0` asset remains aligned with local version `1.0.10`.
 - Local changes are maintained in [components/spirit-ash-contract](components/spirit-ash-contract/).
 - Preserved files: [LICENSE-MIT](components/spirit-ash-contract/LICENSE-MIT), [LICENSE-APACHE](components/spirit-ash-contract/LICENSE-APACHE), and [THIRD-PARTY-NOTICES.txt](components/spirit-ash-contract/THIRD-PARTY-NOTICES.txt).
 
@@ -31,6 +31,11 @@ The original Better Experience code is provided under the repository-level MIT L
 - Development dependencies such as `pytest` and `ruff` are likewise declared but not vendored.
 - No local manager configuration, install ledger, activation snapshot, log, archive, backup, or save data is published.
 - Full notices and license texts: [components/enemy-health-balance/THIRD-PARTY-NOTICES.txt](components/enemy-health-balance/THIRD-PARTY-NOTICES.txt) and [components/enemy-health-balance/LICENSES](components/enemy-health-balance/LICENSES).
+
+## Experience Core and Ash Encounters
+
+- Experience Core `1.0.1` and `1.1.0`, Ash Encounters `1.0.2` and `1.1.0`, and the shared release tooling are original Better Experience code under the repository MIT License unless a file states otherwise.
+- The public Core package removes game-derived Cameo Intel data. Restricted `PersistentBuffs` and `InfiniteWeaponBuffs` payloads remain excluded for the license reasons recorded below.
 
 ## Withheld Upstream Components
 

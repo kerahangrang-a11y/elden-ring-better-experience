@@ -613,12 +613,17 @@ def _audit_profile(
         generated_meta["file_name"]
     )
     try:
+        registry = build_plugin_registry(environment, ledger)
         expected_text = render_managed_profile(
             base_profile,
             environment.path("game_dir"),
             ledger["packs"],
             environment.path("generated_profiles_dir"),
             require_existing=True,
+            effective_pack_ids={
+                plugin.pack_id for plugin in registry.plugins if plugin.effective_enabled
+            },
+            pack_order=[plugin.pack_id for plugin in registry.plugins],
         )
         expected_bytes = expected_text.encode("utf-8")
         expected_sha = hashlib.sha256(expected_bytes).hexdigest()

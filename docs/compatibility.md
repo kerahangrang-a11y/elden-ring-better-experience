@@ -27,20 +27,23 @@ The ER Mod Manager is optional and source-only. It depends on a user-installed, 
 - Add Better Experience native entries on top of an existing Convergence profile; use your own single-player or test profile first.
 - Do not load two native plugins that claim the same hook or function unless their compatibility is documented.
 - Do not place original-game `regulation.bin` files in the repository or overwrite the root `Game/regulation.bin`; script/Param overlays must be built against the user's own files and tested in isolation.
-- `BetterExperience.BossReinforcements.Plans.ini` and `BetterExperience.SpiritAshAttraction.ini` belong to independent protocol v2 packages. In plain me3 mode, keep them next to `BetterExperience.BossReinforcements.dll`; the manager can enable or disable either module independently.
+- Load `BetterExperience.Core.dll` first with `load_early = true`; public modules require Core and fail closed when it is unavailable. In plain me3 mode, keep the public DLLs and their INI files in one directory and start from [profile-snippet.me3](../profile-snippet.me3).
+- `AshEncounters` and `BossPriorityPlans` are independent protocol v2 packages. The legacy `better-exp-spirit-ash-attraction` package is retired and migrated to `better-exp-ash-encounters` by the manager.
 - Protocol v2 packages validate `mod/plugins/activation.json` when present. Missing snapshots preserve legacy behavior; malformed, unknown-version, or mismatched snapshots fail closed. The optional manager rebuilds the snapshot from the effective package state.
+- The public channel excludes `PersistentBuffs`, `InfiniteWeaponBuffs`, game-derived Cameo Intel data, saves, logs, local configuration, and developer paths.
 - Legacy HKS source modules (Great Rune Lantern, Keep Statuses, Death Runes, Bolus Status Rework) depend on the user's local Convergence script layout and are provided without modified base scripts.
 
-## Current Public Component Versions
+## Current Public Component Versions (v1.03.0)
 
 | Component | Version | Distribution |
 |---|---:|---|
-| Spirit Ash Contract | 1.0.10 | Source + native release |
-| Worse Experience: Boss Reinforcements | 1.2.17 | Protocol v2 source + native release |
-| Worse Experience: Boss Priority Plans | 1.0.1 | Protocol v2 config/module release |
-| Worse Experience: Spirit Ash Attraction | 1.0.13 | Protocol v2 config/module release |
+| Experience Core | 1.0.1 | Public native release |
+| Enemy Health Balance | 1.2.1 | Public native release |
+| Spirit Ash Contract | 1.1.1 | Public native release |
+| Worse Experience: Boss Reinforcements | 2.0.3 | Public native release |
+| Worse Experience: Boss Priority Plans | 1.1.3 | Public native release |
+| Worse Experience: Ash Encounters | 1.0.2 | Public native release |
 | ER Mod Manager | 0.1.0 | Optional source under `manager/`; depends on me3, Python 3.12+, and uv |
-| Enemy Health Balance | 1.1.0 | Source + native release |
 | Death Runes | 1.0.0 | Source-only HKS module/hook |
 | Great Rune Lantern | 1.0.0 | Source-only legacy HKS module/hook |
 | Keep Statuses | 1.0.0 | Source-only legacy HKS module/hook |

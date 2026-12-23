@@ -75,6 +75,8 @@ class MainWindow(QMainWindow):
         self.pack_ledger: dict | None = None
         self.preferred_pack_id: str | None = None
         self.plugin_registry = None
+        self.coop_snapshot = None
+        self.coop_error: str | None = None
         self.launch_entries: LaunchEntrySnapshot | None = None
         self.storage_inventory: StorageInventory | None = None
         self._preferred_profile_path: Path | None = None
@@ -482,6 +484,8 @@ class MainWindow(QMainWindow):
         self.environment = environment
         self.pack_ledger = snapshot.pack_ledger
         self.plugin_registry = snapshot.plugin_registry
+        self.coop_snapshot = snapshot.coop_snapshot
+        self.coop_error = snapshot.coop_error
         self.launch_entries = snapshot.launch_entries
         self.storage_inventory = snapshot.storage_inventory
         self.profiles = snapshot.profiles
@@ -542,6 +546,8 @@ class MainWindow(QMainWindow):
         self.diagnostics_page.set_state(
             environment,
             snapshot.plugin_registry,
+            snapshot.coop_snapshot,
+            snapshot.coop_error,
         )
         self.launch_entries_page.set_launch_entries(snapshot.launch_entries)
         target_index = self._choose_profile_index(snapshot.profiles, snapshot.pack_ledger)
@@ -636,6 +642,8 @@ class MainWindow(QMainWindow):
         self.environment = None
         self.pack_ledger = None
         self.plugin_registry = None
+        self.coop_snapshot = None
+        self.coop_error = None
         self.launch_entries = None
         self.storage_inventory = None
         self.profiles = ()
@@ -647,7 +655,7 @@ class MainWindow(QMainWindow):
         self.storage_page.set_environment_ready(False)
         self.storage_page.clear()
         self.profile_page.set_profiles((), selected_index=None)
-        self.diagnostics_page.set_state(None, None)
+        self.diagnostics_page.set_state(None, None, None, None)
         self.launch_entries_page.set_launch_entries(None)
         for key, label in (
             ("game", "游戏  未检查"),

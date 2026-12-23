@@ -322,6 +322,8 @@ class PluginPage(QWidget):
             f"运行时：{descriptor.runtime_path or '无独立运行时'}",
             self._config_summary(descriptor),
         ]
+        if descriptor.capabilities:
+            rows.append(f"能力：{'、'.join(descriptor.capabilities)}")
         if descriptor.requires_core:
             rows.insert(2, f"依赖核心：{descriptor.requires_core}")
         for text in rows:

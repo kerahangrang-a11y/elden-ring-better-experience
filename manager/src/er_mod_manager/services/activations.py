@@ -30,11 +30,16 @@ def write_activation_snapshot(
     profile_path: Path,
     profile_sha256: str,
     cache: ArtifactCache | None = None,
+    registry: PluginRegistry | None = None,
 ) -> ActivationWriteResult:
     resolved_cache = cache if cache is not None else artifact_cache_for(environment)
-    registry = build_plugin_registry(environment, ledger, cache=resolved_cache)
+    resolved_registry = (
+        registry
+        if registry is not None
+        else build_plugin_registry(environment, ledger, cache=resolved_cache)
+    )
     document = activation_snapshot_document(
-        registry,
+        resolved_registry,
         base_profile=str(ledger["base_profile"]),
         profile_file=Path(profile_path).name,
         profile_sha256=profile_sha256,
@@ -60,7 +65,7 @@ def write_activation_snapshot(
         snapshot_sha256=_sha256_bytes(snapshot_bytes),
         runtime_path=runtime_path,
         runtime_sha256=_sha256_bytes(snapshot_bytes),
-        registry=registry,
+        registry=resolved_registry,
     )
 
 
@@ -110,6 +115,10 @@ def _activation_module(plugin: PluginDescriptor) -> dict[str, Any]:
         "requested": plugin.enabled,
         "active": plugin.effective_enabled,
         "requires_core": plugin.requires_core,
+        "series": plugin.series,
+        "subseries": plugin.subseries,
+        "abi_version": plugin.abi_version,
+        "effective_reason": _effective_reason(plugin),
         "runtime_path": plugin.runtime_path,
         "config_paths": [item.path for item in plugin.config_files],
     }
@@ -120,9 +129,13 @@ def _plugin_document(plugin: PluginDescriptor) -> dict[str, Any]:
         "pack_id": plugin.pack_id,
         "name": plugin.name,
         "version": plugin.version,
+        "series": plugin.series,
+        "subseries": plugin.subseries,
+        "abi_version": plugin.abi_version,
         "status": plugin.status,
         "requested_enabled": plugin.enabled,
         "effective_enabled": plugin.effective_enabled,
+        "effective_reason": _effective_reason(plugin),
         "plugin_id": plugin.plugin_id,
         "activation_kind": plugin.activation_kind,
         "activation_id": plugin.activation_id,
@@ -162,6 +175,11 @@ def _plugin_document(plugin: PluginDescriptor) -> dict[str, Any]:
                     if isinstance(item.get("min_version"), str)
                     else {}
                 ),
+                **(
+                    {"max_version": str(item["max_version"])}
+                    if isinstance(item.get("max_version"), str)
+                    else {}
+                ),
             }
             for item in plugin.dependencies
         ],
@@ -176,6 +194,17 @@ def _plugin_document(plugin: PluginDescriptor) -> dict[str, Any]:
             for item in plugin.diagnostics
         ],
     }
+
+
+def _effective_reason(plugin: PluginDescriptor) -> str:
+    if plugin.effective_enabled:
+        return "active"
+    if not plugin.enabled:
+        return "disabled"
+    for diagnostic in plugin.diagnostics:
+        if diagnostic.severity == "error" or diagnostic.code.startswith(("core.", "dependency.")):
+            return diagnostic.code
+    return "inactive"
 
 
 def _json_bytes(document: dict[str, Any]) -> bytes:

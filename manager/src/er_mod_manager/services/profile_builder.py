@@ -55,6 +55,8 @@ def render_managed_profile(
     output_profile_dir: Path,
     *,
     require_existing: bool = True,
+    effective_pack_ids: set[str] | None = None,
+    pack_order: list[str] | tuple[str, ...] | None = None,
 ) -> str:
     base_profile_path = Path(base_profile_path).resolve()
     game_dir = Path(game_dir).resolve()
@@ -86,8 +88,17 @@ def render_managed_profile(
         for entry in packages
         if entry.get("path")
     }
-    for pack in packs:
+    ordered_packs = list(packs)
+    if pack_order is not None:
+        order_index = {pack_id: index for index, pack_id in enumerate(pack_order)}
+        ordered_packs.sort(
+            key=lambda pack: order_index.get(str(pack.get("id", "")), len(order_index))
+        )
+
+    for pack in ordered_packs:
         if pack.get("enabled", True) is False:
+            continue
+        if effective_pack_ids is not None and str(pack.get("id", "")) not in effective_pack_ids:
             continue
         pack_id = str(pack.get("id", "unknown"))
         for package in pack.get("packages", []):
@@ -144,8 +155,10 @@ def render_managed_profile(
         if isinstance(entry, dict) and entry.get("path")
     }
     seen_enabled_pack_owners: dict[str, str] = {}
-    for pack in packs:
+    for pack in ordered_packs:
         if pack.get("enabled", True) is False:
+            continue
+        if effective_pack_ids is not None and str(pack.get("id", "")) not in effective_pack_ids:
             continue
         for native in pack.get("natives", []):
             raw_path = native.get("path")
@@ -195,6 +208,9 @@ def write_managed_profile(
     environment: EnvironmentSnapshot,
     base_profile_name: str,
     packs: list[dict[str, Any]],
+    *,
+    effective_pack_ids: set[str] | None = None,
+    pack_order: list[str] | tuple[str, ...] | None = None,
 ) -> tuple[Path, str]:
     base_profile = environment.path("me3_profiles_dir") / base_profile_name
     if not base_profile.is_file():
@@ -207,6 +223,8 @@ def write_managed_profile(
         packs,
         output_dir,
         require_existing=True,
+        effective_pack_ids=effective_pack_ids,
+        pack_order=pack_order,
     )
     output_dir.mkdir(parents=True, exist_ok=True)
     output_path = output_dir / f"{base_profile.stem}-managed.me3"
