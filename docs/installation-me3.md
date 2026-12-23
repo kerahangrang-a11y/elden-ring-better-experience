@@ -1,12 +1,12 @@
 # Installation With the Optional Manager or Plain me3
 
-The `v1.03.0` release publishes an optional offline manager source under `manager/`, a public six-component bundle, and an adjacent `v1.02.0 -> v1.03.0` update. The manager is not a runtime requirement: the public native DLLs and INI files can still be loaded by a standard Convergence or Convergence + Seamless profile.
+The `v1.04.0` release publishes an optional offline manager source under `manager/`, a public six-component bundle, and an adjacent `v1.03.0 -> v1.04.0` update. Users coming from `v1.02.0` can apply the published `v1.03.0` update first and then the `v1.04.0` update. The manager is not a runtime requirement: the public native DLLs and INI files can still be loaded by a standard Convergence or Convergence + Seamless profile.
 
 **Manager prerequisites:** the manager depends on a user-installed and working `me3` 0.13.0 executable plus an existing `.me3` profile. It does not bundle `me3.exe` and does not replace me3. The public release contains manager source only, so Windows x64, Python 3.12+, and `uv` are also required. The GUI dependencies are installed with `uv sync --extra gui`.
 
 ## Manager-Based Installation
 
-1. Download either `BetterExperience-Public-Bundle-v1.03.0.zip` (new install) or `BetterExperience-Public-Update-v1.03.0-from-v1.02.0.zip` (upgrade from official `v1.02.0`), plus its sidecars and `SHA256SUMS.txt`.
+1. Download either `BetterExperience-Public-Bundle-v1.04.0.zip` (new install) or `BetterExperience-Public-Update-v1.04.0-from-v1.03.0.zip` (upgrade from official `v1.03.0`), plus its sidecars and `SHA256SUMS.txt`.
 2. Install `me3` 0.13.0 and confirm that `me3.exe` can parse and launch your normal Convergence or Convergence + Seamless profile. The manager does not bundle me3.
 3. Install Python 3.12+ and `uv`, open the repository's `manager/` directory, and run `uv sync --extra gui`. Copy `config/manager.example.toml` to `config/manager.toml`, replacing the example paths with your own game, `me3.exe`, profile, and data locations.
 4. Verify and install the archive with `uv run er-mod-manager release-verify "<archive.zip>" --json` and `uv run er-mod-manager release-install "<archive.zip>" --config "<manager.toml>" --apply --json`. Omitting `--apply` performs a read-only preview.

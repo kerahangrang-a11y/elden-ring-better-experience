@@ -31,18 +31,19 @@ The ER Mod Manager is optional and source-only. It depends on a user-installed, 
 - `AshEncounters` and `BossPriorityPlans` are independent protocol v2 packages. The legacy `better-exp-spirit-ash-attraction` package is retired and migrated to `better-exp-ash-encounters` by the manager.
 - Protocol v2 packages validate `mod/plugins/activation.json` when present. Missing snapshots preserve legacy behavior; malformed, unknown-version, or mismatched snapshots fail closed. The optional manager rebuilds the snapshot from the effective package state.
 - The public channel excludes `PersistentBuffs`, `InfiniteWeaponBuffs`, game-derived Cameo Intel data, saves, logs, local configuration, and developer paths.
+- Version 1.04 is a single-player release baseline with fail-closed host-authority infrastructure. Fixed-save single-player L2 and 5+3-minute single-player performance samples were explicitly deferred to manual follow-up and are not claimed as passed; full shared Co-op remains in 1.05.
 - Legacy HKS source modules (Great Rune Lantern, Keep Statuses, Death Runes, Bolus Status Rework) depend on the user's local Convergence script layout and are provided without modified base scripts.
 
-## Current Public Component Versions (v1.03.0)
+## Current Public Component Versions (v1.04.0)
 
 | Component | Version | Distribution |
 |---|---:|---|
-| Experience Core | 1.0.1 | Public native release |
-| Enemy Health Balance | 1.2.1 | Public native release |
+| Experience Core | 1.1.0 | Public native release |
+| Enemy Health Balance | 1.3.0 | Public native release |
 | Spirit Ash Contract | 1.1.1 | Public native release |
-| Worse Experience: Boss Reinforcements | 2.0.3 | Public native release |
-| Worse Experience: Boss Priority Plans | 1.1.3 | Public native release |
-| Worse Experience: Ash Encounters | 1.0.2 | Public native release |
+| Worse Experience: Boss Reinforcements | 2.1.0 | Public native release |
+| Worse Experience: Boss Priority Plans | 1.2.0 | Public native release |
+| Worse Experience: Ash Encounters | 1.1.0 | Public native release |
 | ER Mod Manager | 0.1.0 | Optional source under `manager/`; depends on me3, Python 3.12+, and uv |
 | Death Runes | 1.0.0 | Source-only HKS module/hook |
 | Great Rune Lantern | 1.0.0 | Source-only legacy HKS module/hook |
