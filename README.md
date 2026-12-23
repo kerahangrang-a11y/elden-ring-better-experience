@@ -17,16 +17,16 @@
 - 安装前请完整备份存档；不要覆盖根目录 `Game/regulation.bin`；本系列不保证与所有整合包、DLL、地图或画质模组兼容。
 - 本项目与 FromSoftware、Bandai Namco、Convergence、me3、Seamless Co-op 或其维护者无隶属关系。
 
-## v1.03.0 当前组件
+## v1.04.0 当前组件
 
 | 组件 | 当前版本 | 公开内容 |
 |---|---:|---|
-| Experience Core | 1.0.1 | 体验系列共享运行时；ABI 1、激活校验、配置与模块生命周期 |
-| [Enemy Health Balance](components/enemy-health-balance/README.md) | 1.2.1 | 公开原生包；普通敌人生命增强 |
+| Experience Core | 1.1.0 | 体验系列共享运行时；ABI 1、会话/概率/状态/生成/通知五项 v1 服务 |
+| [Enemy Health Balance](components/enemy-health-balance/README.md) | 1.3.0 | 公开原生包；普通敌人生命增强 |
 | [Spirit Ash Contract](components/spirit-ash-contract/README.md) | 1.1.1 | 公开原生包；骨灰永续与契约 |
-| [更坏的体验：首领动态增援](components/boss-reinforcements/README.md) | 2.0.3 | 公开原生包；Boss 动态增援与余威残影 |
-| 更坏的体验：重点首领顺序刷怪方案 | 1.1.3 | 公开原生包；独立 A/B/C 顺序方案 |
-| 更坏的体验：骨灰遭遇 | 1.0.2 | 公开原生包；非 Boss 区域由骨灰触发的独立遭遇 |
+| [更坏的体验：首领动态增援](components/boss-reinforcements/README.md) | 2.1.0 | 公开原生包；Boss 动态增援、余威残影与主机权威 fail-closed 边界 |
+| 更坏的体验：重点首领顺序刷怪方案 | 1.2.0 | 公开原生包；独立 A/B/C 顺序方案 |
+| 更坏的体验：骨灰遭遇 | 1.1.0 | 公开原生包；非 Boss 区域由骨灰触发的独立遭遇 |
 | [ER Mod Manager](manager/README.md) | 0.1.0 | 可选的离线 me3 管理器源码；协议 v2、独立启停、schema 配置、启动入口和备份归档管理 |
 | [Death Runes](components/death-runes/README.md) | 1.0.0 | HKS 模块与 hook 源码；不发布修改后的 Convergence 基础脚本 |
 | [Great Rune Lantern](components/greatrune-lantern/README.md) | 1.0.0 | 已停用的 legacy HKS 源码；不发布基础脚本 |
@@ -44,7 +44,15 @@
 
 详见 [docs/not-published.md](docs/not-published.md)。
 
-## 当前安装：v1.03.0 发布包（管理器可选）
+## 当前安装：v1.04.0 发布包（管理器可选）
+
+`v1.04.0` 发布公开六组件完整包 `BetterExperience-Public-Bundle-v1.04.0.zip`，以及从正式 `v1.03.0` 基线升级的 `BetterExperience-Public-Update-v1.04.0-from-v1.03.0.zip`。1.04 是单机正式基线并加入主机权威与安全降级基础设施；真实双端/三端共享生成、ERSC 六轴和跨端性能仍属于 1.05。
+
+**验证边界：** 用户已明确把固定旧档单机 L2 与 5 分钟 + 5+3 分钟单机性能样本延期为人工后续验证；本版本不宣称这些项目已通过，也不据此宣称完整 Seamless Co-op 已可用。
+
+验证与事务安装命令与下述流程一致，只需把 `<zip>` 替换为 1.04 公开完整包或相邻升级包。管理器会核对 v1.03 公开基线、创建回滚快照、迁移并保留用户配置、重建 managed profile 与激活快照，失败时回滚；重复更新为幂等无操作。
+
+## 上一版本安装：v1.03.0 发布包（管理器可选）
 
 `v1.03.0` 发布公开六组件完整包 `BetterExperience-Public-Bundle-v1.03.0.zip`，以及从正式 `v1.02.0` 基线升级的 `BetterExperience-Public-Update-v1.03.0-from-v1.02.0.zip`。公开包不包含 `PersistentBuffs`、`InfiniteWeaponBuffs` 或游戏派生 Cameo Intel 数据。
 
@@ -92,7 +100,7 @@ me3.exe launch --profile "<base-profile.me3>" ^
 
 ## 历史版本
 
-`v1.03.0` 是最新公开版本，`v1.02.0`、`v0.98.0` 和 `v0.98.0-history` 继续保留为历史发布；这些历史包不代表完整源码历史。详见 [docs/historical-releases.md](docs/historical-releases.md)。
+`v1.04.0` 是最新公开版本，`v1.03.0`、`v1.02.0`、`v0.98.0` 和 `v0.98.0-history` 继续保留为历史发布；这些历史包不代表完整源码历史。详见 [docs/historical-releases.md](docs/historical-releases.md)。
 
 ## 上游来源、许可与第三方声明
 
@@ -115,6 +123,8 @@ me3.exe launch --profile "<base-profile.me3>" ^
 - [1.02 发布清单](manifest/bundle-v1.02.0.json)
 - [1.03 发布清单](manifest/bundle-v1.03.0.json)
 - [v1.03.0 发布说明](docs/releases/v1.03.0.md)
+- [1.04 发布清单](manifest/bundle-v1.04.0.json)
+- [v1.04.0 发布说明](docs/releases/v1.04.0.md)
 - [暂未公开组件及原因](docs/not-published.md)
 - [AI 开发声明](AI_DISCLOSURE.md)
 - [第三方声明](THIRD_PARTY_NOTICES.md)

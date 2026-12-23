@@ -2,6 +2,35 @@
 
 All notable changes to this repository are documented here. Historical binary snapshots are described in [docs/historical-releases.md](docs/historical-releases.md).
 
+## [1.04.0] - 2026-12-23
+
+### Added
+
+- Added the `v1.04.0` public six-component bundle and the adjacent `v1.03.0 -> v1.04.0` transaction update.
+- Added Core ABI 1 session, chance, state, spawn, and notification services for independently managed modules.
+- Added manager release verification, release installation, workspace path rebinding, workspace path auditing, and version-pinned public Rust path-remapping build tools.
+
+### Changed
+
+- Updated public components to Experience Core `1.1.0`, Enemy Health Balance `1.3.0`, Spirit Ash Contract `1.1.1`, Boss Reinforcements `2.1.0`, Boss Priority Plans `1.2.0`, and Ash Encounters `1.1.0`.
+- Shared spawn modules now fail closed when Core, host authority, or a valid activation snapshot is unavailable; transitional and client states do not create shared-generation entities.
+- Release and startup documentation now load Core first with `load_early = true` and preserve user configuration during adjacent upgrades.
+
+### Fixed
+
+- Corrected transactional updates so packages introduced by a release are installed, obsolete configuration keys are not reintroduced by schema defaults, repeated updates are idempotent, and rollback snapshots restore the prior ledger and managed profile.
+- Corrected public Rust builds to compile from the specified frozen source snapshot instead of reusing the active workspace directory.
+
+### Security
+
+- Public archives are limited to the six approved components; restricted upstream packages, game-derived Cameo Intel data, saves, logs, installation ledgers, and developer paths are excluded.
+- Release publication verifies downloaded asset digests through the GitHub API before the draft is promoted.
+
+### Notes
+
+- The fixed-save single-player L2 regression and the 5-minute map plus 5+3-minute fixed-scene performance samples were explicitly deferred to manual follow-up and are not claimed as passed by this release.
+- Real two-player/three-player shared entity synchronization, ERSC six-axis validation, late join, reconnect, and cross-client performance remain in the 1.05 milestone.
+
 ## [1.03.0] - 2026-12-23
 
 ### Added
@@ -78,3 +107,4 @@ All notable changes to this repository are documented here. Historical binary sn
 
 [1.02.0]: https://github.com/kerahangrang-a11y/elden-ring-better-experience/compare/v0.98.0...v1.02.0
 [1.03.0]: https://github.com/kerahangrang-a11y/elden-ring-better-experience/compare/v1.02.0...v1.03.0
+[1.04.0]: https://github.com/kerahangrang-a11y/elden-ring-better-experience/compare/v1.03.0...v1.04.0
