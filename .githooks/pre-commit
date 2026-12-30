@@ -1,0 +1,33 @@
+#!/bin/sh
+# Strict local pre-commit guard for public elden-ring-better-experience repository.
+
+set -e
+
+MAX_BYTES=5242880
+
+git diff --cached --name-only --diff-filter=ACM -z | while IFS= read -r -d '' file; do
+  [ -f "$file" ] || continue
+
+  case "$file" in
+    *.co2|*.sl2|*.dmp|*.exe|*.bdt|*.bhd|*.dll|*.pdb|*.7z|*.zip|*.bin|*.dcx|*.png|*.jpg|*.jpeg|*.webp|*.log)
+      echo "[pre-commit] BLOCKED forbidden binary/media/log in public repo: $file" >&2
+      exit 1
+      ;;
+    *Archives备份/*|*PersistentBuffs*|*InfiniteWeaponBuffs*|*cameo_intel*)
+      echo "[pre-commit] BLOCKED private/internal path in public repo: $file" >&2
+      exit 1
+      ;;
+  esac
+
+  if [ "${ALLOW_LARGE_BLOB:-0}" != "1" ]; then
+    size=$(wc -c < "$file" | tr -d ' ')
+    if [ "$size" -gt "$MAX_BYTES" ]; then
+      echo "[pre-commit] BLOCKED file larger than 5 MiB ($size bytes): $file" >&2
+      exit 1
+    fi
+  fi
+done
+
+if command -v python >/dev/null 2>&1 && [ -f "scripts/validate_repo.py" ]; then
+  python scripts/validate_repo.py
+fi
